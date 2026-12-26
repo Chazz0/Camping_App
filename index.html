@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Thousand Trails campground finder</title>
+<meta name="description" content="A full-screen tappable map of 229 Thousand Trails campgrounds across the United States and British Columbia, with the list by state on its own tab. Search or filter by state and park type, tap a campground, and an info page opens with its address, directions, official page, amenities and nearby places, with the map zoomed to its town. Green trail-sign look with orange, blue and purple pins. A third tab shows the Dufur School calendar for 2026-27, with school days and days off for the month chosen from a drop-down. Also a campsite locator or RV park map.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111a15);--ink:light-dark(#16241b,#eaf2ea);--soft:light-dark(#55645a,#a9b8ad);--line:light-dark(#d9e0d8,#2b3a30);--sign:light-dark(#0f4d33,#0c3323);--land:light-dark(#e3ecd6,#24382b);--edge:light-dark(#fff,#111a15);--sea:light-dark(#a9d3e2,#0e2630);--hot:light-dark(#c7dcae,#365440);--g0:light-dark(#d14a0b,#ff8a4c);--g1:light-dark(#175fb0,#6cb3ff);--g2:light-dark(#7a3c9c,#d29bf0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--g0);outline-offset:2px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{grid-column:1/-1;background:var(--sign);color:#fff;padding:12px 16px;display:grid;gap:10px}
+h1{font-size:22px;line-height:1.1;font-weight:800;margin:0}
+.find{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.find input,.find select{height:44px;border:0;border-radius:8px;padding:0 12px;background:var(--bg);color:var(--ink);width:100%}
+#map{position:relative;background:var(--sea);overflow:hidden}
+svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#land path{fill:var(--land);stroke:var(--edge)}
+#land path.on{fill:var(--hot)}
+#pins{stroke:var(--edge)}
+.p0{fill:var(--g0)}.p1{fill:var(--g1)}.p2{fill:var(--g2)}
+#here{position:absolute;transform:translate(-50%,-100%);pointer-events:none;text-align:center;font-weight:800;font-size:15px;line-height:1.15;color:var(--ink)}
+#here span{display:block;background:var(--bg);padding:6px 10px 4px;border-radius:8px;max-width:210px;box-shadow:0 2px 8px #0004}
+#here svg{width:34px;height:42px;display:block;margin:2px auto 0}
+#here svg path{fill:var(--g0);stroke:var(--edge);stroke-width:2}#here circle{fill:var(--edge)}
+.zoom{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}
+.zoom button{width:44px;height:44px;border:0;border-radius:8px;background:var(--bg);font-size:22px;font-weight:600;box-shadow:0 1px 4px #0003;cursor:pointer;display:grid;place-items:center}
+.zoom button svg{width:20px;height:20px;cursor:pointer}
+#names text{fill:var(--ink);opacity:.72;text-anchor:middle;font-weight:600;pointer-events:none;paint-order:stroke;stroke:var(--land);stroke-width:.2em}
+#hits{position:absolute;right:10px;top:10px;background:var(--bg);color:var(--ink);min-height:44px;padding:0 14px;border-radius:8px;display:flex;align-items:center;font-size:15px;font-weight:600;box-shadow:0 1px 4px #0003}
+#fail{position:absolute;left:10px;top:10px;background:var(--bg);padding:6px 10px;border-radius:8px;font-size:14px}
+nav{grid-row:3;grid-column:1/-1;background:var(--sign);display:flex;justify-content:center;gap:8px;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+nav a{flex:1 1 auto;white-space:nowrap;max-width:320px;justify-content:center;min-height:44px;padding:0 6px;text-align:center;border-radius:8px;display:flex;align-items:center;font-weight:600;color:#fff;text-decoration:none;border:1.5px solid #ffffff66}
+nav a[aria-current=page]{background:#fff;color:#0f4d33;border-color:#fff}
+#bk{display:none;color:#fff;text-decoration:none;font-weight:600;font-size:18px;min-height:44px;align-items:center;gap:8px}#bk b{font-weight:600}#bk span{font-size:28px;line-height:1;margin-top:-4px}
+body.info:not(.cal) #bk{display:flex}body.info:not(.cal) h1,body.info .find,body.info #kinds,body.info #list{display:none}
+#card h2:focus{outline:0}#card h3{font-size:18px;font-weight:800;margin:22px 0 8px}
+#card ul{list-style:none;margin:0;padding:0}.am{display:flex;flex-wrap:wrap;gap:8px}.am li{background:var(--land);border-radius:8px;padding:6px 12px;font-size:15px}
+.by li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}.by small{text-align:end}
+.note{background:light-dark(#fff0c9,#4a3a10);border-radius:8px;padding:10px 12px;margin:0 0 8px!important}.src{margin-top:24px!important}
+/* one screen at a time: map, list or school; an info page shows its park on the map as well */
+#map,#side,#school{grid-area:2/1}
+@media(max-width:679.9px){body.info:not(.cal){grid-template-rows:auto 30% minmax(0,1fr) auto}body.info #side{grid-row:3}body.info:not(.cal) nav{grid-row:4}}
+@media(min-width:680px){body.info:not(.cal){grid-template-columns:minmax(320px,440px) minmax(0,1fr)}body.info #map{grid-column:2}}
+body:not(.info):not(.list) #side,body.list:not(.info) #map,body.info #hits{display:none}
+body.list:not(.info) #side>*{max-width:760px;margin-inline:auto}
+body.info #card{border:0}
+body.cal .find,body.cal #map,body.cal #side,body:not(.cal) #school{display:none}
+</style>
+<header><a id="bk" href="#campgrounds"><span aria-hidden="true">‹</span><b id="bkt">Map</b></a><h1>Thousand Trails campground finder</h1>
+<div class="find"><input id="q" type="search" placeholder="Name or town" aria-label="Search by campground name or town"><select id="st" aria-label="State"><option value="">All states</option></select></div></header>
+<main id="map"><svg id="s" role="img" aria-label="Map of campground locations"><g id="land"></g><g id="names"></g><g id="pins"></g></svg>
+<div id="here" hidden><span></span><svg viewBox="0 0 34 42"><path d="M17 40C9 28 3 23 3 15a14 14 0 0 1 28 0c0 8-6 13-14 25Z"/><circle cx="17" cy="15" r="5"/></svg></div>
+<div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="all" aria-label="Show whole map"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
+<a id="hits" href="#list" hidden></a>
+<div id="fail" hidden>State outlines didn’t load. Pins still work.</div></main>
+<style>
+#side{overflow-y:auto;overscroll-behavior:contain;padding-bottom:24px}
+#card{padding:14px 16px 16px;border-bottom:1px solid var(--line)}
+#card h2{font-size:24px;line-height:1.1;font-weight:800;margin:0 0 4px}
+#card p{margin:0 0 4px}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
+.go a,.go button,.near button{min-height:44px;padding:0 14px;border-radius:8px;display:inline-flex;align-items:center;font-weight:600;text-decoration:none;border:1.5px solid var(--line);background:none;color:inherit;cursor:pointer}
+.go a:first-child{background:var(--sign);border-color:var(--sign);color:#fff}
+.near{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+small{font-size:14px;color:var(--soft)}
+.kinds{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 4px}
+.kinds button{min-height:44px;padding:0 12px;border-radius:22px;border:1.5px solid var(--line);background:none;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer}
+.kinds button[aria-pressed=false]{color:var(--soft);text-decoration:line-through}.kinds button[aria-pressed=false] i{opacity:.25}
+i.k0,i.k1,i.k2{width:12px;height:12px;border-radius:50%;flex:none;background:var(--g0)}i.k1{background:var(--g1)}i.k2{background:var(--g2)}
+#list h3{position:sticky;top:0;z-index:1;margin:0;padding:10px 16px 6px;background:var(--bg);font-size:17px;font-weight:800;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+#list h3 small{font-weight:400}
+#list button{width:100%;min-height:52px;padding:8px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;display:grid;grid-template-columns:12px minmax(0,1fr);gap:12px;align-items:center;cursor:pointer}
+#list button:hover{background:var(--land)}#list button[aria-current=true]{background:var(--hot)}
+#list b{display:block;font-weight:600}
+.none{padding:24px 16px}
+@media(min-width:680px){header{grid-template-columns:auto minmax(0,440px);justify-content:space-between;align-items:center}h1{font-size:26px}}
+</style>
+<section id="side" aria-label="Campgrounds"><div id="card" hidden></div>
+<div class="kinds" id="kinds"></div><div id="list"></div></section>
+<style>
+#school{overflow-y:auto;padding:20px 16px 32px}
+#school>*{max-width:1100px;margin-inline:auto}
+#school h2{font-size:30px;line-height:1.1;font-weight:800;margin:0 auto 6px}
+#school p{margin-block:0 6px}
+#next{list-style:none;padding:0;margin-block:16px 8px}
+#next li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0;border-top:1px solid var(--line)}
+#next b{font-weight:600}#next small{grid-column:1}#next span{grid-area:1/2/3;align-self:center;font-weight:600;color:var(--g0)}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin-block:20px 14px!important;font-size:15px}
+.key span{display:flex;align-items:center;gap:7px}.key i{width:20px;height:20px;border-radius:5px}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:28px 32px}
+.months h3{font-size:19px;font-weight:800;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}.months h3 small{font-weight:400}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.days small{padding-bottom:2px}
+.days div{height:36px;display:grid;place-items:center;border-radius:5px;color:var(--soft)}
+.in{background:var(--land);color:var(--ink)!important}.off{background:var(--g0);color:light-dark(#fff,#1b0d05)!important;font-weight:800}.half{background:linear-gradient(135deg,var(--land) 50%,#f2c230 50%);color:#16241b!important;font-weight:800}
+:root[data-theme=dark] .half{background:#f2c230}@media(prefers-color-scheme:dark){.half{background:#f2c230}}
+.days .now{outline:3px solid var(--ink);outline-offset:-1px}
+.months ul{list-style:none;margin:8px 0 0;padding:0;font-size:15px}.months li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:2px 0}.months li b{font-weight:600}
+.pick{display:grid;grid-template-columns:48px minmax(0,368px) 48px;gap:8px;margin-bottom:18px}
+.pick button,.pick select{height:48px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pick select{padding:0 12px;font-weight:600;font-size:17px;width:100%}.pick button{font-size:26px;line-height:1;cursor:pointer}.pick button:disabled{opacity:.3;cursor:default}
+.months.one{grid-template-columns:minmax(0,480px)}.one .days div{height:46px;font-size:17px}
+#school footer{margin-top:28px;font-size:14px;color:var(--soft)}#school footer a{color:inherit}
+</style>
+<section id="school" aria-label="Dufur School calendar"><h2 id="now"></h2><p id="then"></p>
+<ul id="next"></ul>
+<p class="key"><span><i class="in"></i>School day</span><span><i class="off"></i>No school</span><span><i class="half"></i>Early release, 1 pm</span></p>
+<div class="pick"><button id="prev" aria-label="Previous month">‹</button><select id="mon" aria-label="Choose a month"></select><button id="nxt" aria-label="Next month">›</button></div>
+<div id="months" class="months" aria-live="polite"></div>
+<footer>From the <a href="https://aptg.co/3VgBg2" target="_blank" rel="noopener">2026–27 calendar</a> Dufur School District revised June 2, 2026: 161 school days, September 8 to June 10. Snow days and later changes aren’t shown. School office: 541-298-5141.</footer></section>
+<nav aria-label="Tabs"><a href="#campgrounds" aria-current="page">Map</a><a href="#list">List</a><a href="#school">Dufur School</a></nav>
+<script>
+// [state, town, latitude, longitude, [[campground, type, pass zone]]]
+const TOWNS=
+[
+["Alabama","Arley",34.08,-87.21,[["Hidden Cove",0,"Southeast"]]],
+["Alabama","Gulf Shores",30.25,-87.7,[["Gulf Shores RV Resort",2,""]]],
+["Arizona","Cottonwood",34.74,-112.01,[["Verde Valley",0,"Southwest"]]],
+["Arizona","Yuma",32.69,-114.62,[["Araby Acres",1,""],["Cactus Gardens",1,""],["Capri",1,""],["Desert Paradise",1,""],["Foothill Village",1,""],["Mesa Verde",1,""],["Suni Sands",1,""]]],
+["Arizona","Casa Grande",32.88,-111.76,[["Casita Verde",1,""],["Fiesta Grande",1,""],["Foothills West",1,""]]],
+["Arizona","Apache Junction",33.42,-111.55,[["Countryside",1,""],["Golden Sun",1,""],["Meridian",1,""]]],
+["Arizona","Mesa",33.42,-111.83,[["Mesa Spirit",1,""],["Monte Vista RV Resort",1,""],["ViewPoint RV & Golf Resort",1,""]]],
+["Arizona","Sun City",33.6,-112.27,[["Paradise RV",1,""]]],
+["Arizona","Show Low",34.25,-110.03,[["Venture In",1,""]]],
+["Arizona","Tucson",32.22,-110.97,[["Voyager RV Resort & Hotel",1,""]]],
+["Arkansas","Hot Springs",34.5,-93.06,[["Catherine's Landing",2,""]]],
+["California","Idyllwild",33.75,-116.72,[["Idyllwild",0,"Southwest"]]],
+["California","Nicolaus",38.9,-121.58,[["Lake Minden",0,"Southwest"]]],
+["California","Oregon House",39.36,-121.28,[["Lake of the Springs",0,"Southwest"]]],
+["California","Morgan Hill",37.13,-121.65,[["Morgan Hill",0,"Southwest"]]],
+["California","Descanso",32.85,-116.62,[["Oakzanita Springs",0,"Southwest"]]],
+["California","Palm Desert",33.72,-116.37,[["Palm Springs",0,"Southwest"]]],
+["California","Jamul",32.72,-116.88,[["Pio Pico",0,"Southwest"]]],
+["California","Lotus",38.8,-120.91,[["Ponderosa",0,"Southwest"]]],
+["California","Santa Barbara",34.42,-119.7,[["Rancho Oso",0,"Southwest"]]],
+["California","Cloverdale",38.81,-123.02,[["Russian River",0,"Southwest"]]],
+["California","Paicines",36.73,-121.28,[["San Benito",0,"Southwest"]]],
+["California","Emigrant Gap",39.3,-120.67,[["Snowflower",0,"Southwest"]]],
+["California","Acton",34.47,-118.2,[["Soledad Canyon",0,"Southwest"]]],
+["California","Manteca",37.8,-121.22,[["Turtle Beach",0,"Southwest"]]],
+["California","Menifee",33.68,-117.18,[["Wilderness Lakes",0,"Southwest"]]],
+["California","Groveland",37.84,-120.23,[["Yosemite Lakes",0,"Southwest"]]],
+["California","Marina",36.68,-121.8,[["Marina Dunes",1,""]]],
+["California","Oceanside",33.2,-117.38,[["Oceanside",1,""]]],
+["California","Oceano",35.1,-120.61,[["Pacific Dunes Ranch",1,""]]],
+["California","Cathedral City",33.78,-116.47,[["Palm Springs Oasis",1,""]]],
+["California","Winterhaven",32.74,-114.64,[["Pilot Knob",1,""]]],
+["California","Pacifica",37.61,-122.49,[["San Francisco",1,""]]],
+["California","Scotts Valley",37.05,-122.01,[["Santa Cruz Ranch",1,""]]],
+["California","South Lake Tahoe",38.94,-119.98,[["Tahoe Valley",1,""]]],
+["California","Coarsegold",37.26,-119.7,[["Yosemite RV Resort",2,""]]],
+["Colorado","Gunnison",38.54,-106.93,[["Blue Mesa Recreational Ranch",0,"Southwest"]]],
+["Colorado","Colorado Springs",38.83,-104.82,[["Garden of the Gods RV Resort",2,""]]],
+["Colorado","Golden",39.76,-105.22,[["Golden Terrace South RV",2,""]]],
+["Florida","Clermont",28.55,-81.77,[["Orlando",0,"Southeast"],["Clerbrook Golf & RV Resort",1,""],["Lake Magic",1,""]]],
+["Florida","Wauchula",27.55,-81.81,[["Peace River",0,"Southeast"]]],
+["Florida","Wildwood",28.87,-82.04,[["Three Flags",0,"Southeast"]]],
+["Florida","Hudson",28.36,-82.69,[["Barrington Hills",1,""]]],
+["Florida","Pompano Beach",26.24,-80.12,[["Breezy Hill",1,""],["Highland Woods",1,""]]],
+["Florida","Flagler Beach",29.47,-81.13,[["Bulow",1,""]]],
+["Florida","Brooksville",28.56,-82.39,[["Clover Leaf Forest RV Resort",1,""]]],
+["Florida","Crystal River",28.9,-82.59,[["Crystal Isles",1,""]]],
+["Florida","Long Key",24.82,-80.81,[["Fiesta Key",1,""]]],
+["Florida","Zephyrhills",28.23,-82.18,[["Forest Lake Village",1,""]]],
+["Florida","Fort Myers",26.64,-81.87,[["Fort Myers Beach",1,""]]],
+["Florida","Fort Myers Beach",26.45,-81.95,[["Gulf Air",1,""]]],
+["Florida","Punta Gorda",26.93,-82.05,[["Gulf View",1,""]]],
+["Florida","Port Charlotte",26.98,-82.09,[["Harbor Lakes RV Resort",1,""]]],
+["Florida","Holiday",28.19,-82.74,[["Holiday Travel",1,""]]],
+["Florida","Miami",25.76,-80.19,[["Miami Everglades",1,""]]],
+["Florida","North Fort Myers",26.67,-81.88,[["Pioneer Village",1,""],["Sunseekers",1,""]]],
+["Florida","Venice",27.1,-82.45,[["Ramblers Rest",1,""]]],
+["Florida","Arcadia",27.22,-81.86,[["Riverside",1,""],["Toby's",1,""]]],
+["Florida","Port Orange",29.14,-81.0,[["Rose Bay",1,""]]],
+["Florida","Nokomis",27.12,-82.44,[["Royal Coachman",1,""]]],
+["Florida","Kissimmee",28.29,-81.41,[["Sherwood Forest",1,""],["Tropical Palms",1,""]]],
+["Florida","Odessa",28.19,-82.59,[["Silver Dollar RV Resort",1,""]]],
+["Florida","Eustis",28.85,-81.69,[["Southern Palms",1,""]]],
+["Florida","Rockledge",28.35,-80.73,[["Space Coast",1,""]]],
+["Florida","Fort Lauderdale",26.12,-80.14,[["Sunshine Holiday",1,""]]],
+["Florida","Ormond Beach",29.29,-81.06,[["Sunshine Holiday Daytona",1,""]]],
+["Florida","Big Pine Key",24.67,-81.35,[["Sunshine Key",1,""]]],
+["Florida","Vero Beach",27.64,-80.4,[["Sunshine Travel",1,""]]],
+["Florida","Palmetto",27.52,-82.57,[["Terra Ceia",1,""]]],
+["Florida","Spring Hill",28.48,-82.53,[["Topics",1,""]]],
+["Florida","Cape Coral",26.56,-81.95,[["Tranquility Lakes",1,""]]],
+["Florida","Largo",27.91,-82.79,[["Vacation Village",1,""]]],
+["Florida","Winter Garden",28.57,-81.59,[["Winter Garden",1,""]]],
+["Florida","Bradenton",27.5,-82.57,[["Winter Quarters Manatee",1,""]]],
+["Florida","Lutz",28.15,-82.46,[["Winter Quarters Pasco",1,""]]],
+["Florida","Saint James City",26.5,-82.08,[["Fort Myers / Pine Island KOA Holiday",2,""]]],
+["Florida","Freeport",30.5,-86.14,[["Live Oak Landing RV Park",2,""]]],
+["Florida","Okeechobee",27.24,-80.83,[["Okeechobee KOA Resort",2,""]]],
+["Georgia","Hiawassee",34.95,-83.76,[["Hiawassee KOA Holiday",2,""]]],
+["Georgia","Pine Mountain",32.86,-84.85,[["Pine Mountain RV Resort",2,""]]],
+["Illinois","Belvidere",42.26,-88.84,[["Pine Country",0,"Midwest"]]],
+["Illinois","Amboy",41.71,-89.33,[["O'Connell's",1,""]]],
+["Indiana","Clinton",39.66,-87.4,[["Horseshoe Lakes",0,"Midwest"]]],
+["Indiana","Batesville",39.3,-85.22,[["Indian Lakes",0,"Midwest"]]],
+["Indiana","Howe",41.72,-85.42,[["Twin Mills",1,""]]],
+["Indiana","New Carlisle",41.7,-86.51,[["Lakeside",2,""]]],
+["Kentucky","Park City",37.09,-86.05,[["Diamond Caverns RV & Golf Resort",0,"Midwest"]]],
+["Maine","Wells",43.32,-70.58,[["Moody Beach",0,"Northeast"]]],
+["Maine","Bar Harbor",44.39,-68.21,[["Mt Desert Narrows",1,""]]],
+["Maine","Trenton",44.44,-68.37,[["Narrows Too",1,""]]],
+["Maine","Ellsworth",44.54,-68.42,[["Patten Pond",1,""]]],
+["Maine","Old Orchard Beach",43.52,-70.38,[["Pinehirst",1,""]]],
+["Massachusetts","Rochester",41.73,-70.82,[["Gateway to Cape Cod",0,"Northeast"]]],
+["Massachusetts","Sturbridge",42.11,-72.08,[["Sturbridge",0,"Northeast"]]],
+["Massachusetts","South Dennis",41.69,-70.16,[["Old Chatham Road",1,""]]],
+["Michigan","Buchanan",41.83,-86.36,[["Bear Cave",0,"Midwest"]]],
+["Michigan","Saint Clair",42.82,-82.49,[["St. Clair",0,"Midwest"]]],
+["Nevada","Las Vegas",36.17,-115.14,[["Las Vegas",0,"Southwest"]]],
+["New Hampshire","Raymond",43.04,-71.18,[["Pine Acres",1,""]]],
+["New Hampshire","Contoocook",43.22,-71.71,[["Sandy Beach",1,""]]],
+["New Hampshire","South Hampton",42.88,-70.96,[["Tuxbury Pond",1,""]]],
+["New Jersey","Port Republic",39.52,-74.49,[["Chestnut Lake",0,"Northeast"]]],
+["New Jersey","Ocean View",39.2,-74.72,[["Lake & Shore",0,"Northeast"],["Echo Farms",1,""]]],
+["New Jersey","Swainton",39.12,-74.78,[["Sea Pines",0,"Northeast"]]],
+["New Jersey","Cape May Court House",39.08,-74.82,[["Acorn",1,""],["King Nummy Trail",1,""]]],
+["New Jersey","Mays Landing",39.45,-74.73,[["Mays Landing",1,""]]],
+["New Jersey","Marmora",39.27,-74.65,[["Whippoorwill",1,""]]],
+["New Jersey","Dennis",39.19,-74.82,[["Pine Haven",2,""],["Red Oak Shores",2,""]]],
+["New York","Accord",41.79,-74.23,[["Rondout Valley",0,"Northeast"]]],
+["New York","Corinth",43.24,-73.83,[["Alpine Lake",1,""]]],
+["New York","Pulaski",43.57,-76.13,[["Brennan Beach",1,""]]],
+["New York","Lake George",43.43,-73.71,[["Lake George Escape",1,""]]],
+["New York","Warrensburg",43.5,-73.77,[["Lake George Schroon Valley",1,""]]],
+["North Carolina","Advance",35.94,-80.41,[["Forest Lake",0,"Southeast"]]],
+["North Carolina","Lenoir",35.91,-81.54,[["Green Mountain",0,"Southeast"]]],
+["North Carolina","Littleton",36.43,-77.91,[["Lake Gaston",0,"Southeast"]]],
+["North Carolina","Sneads Ferry",34.55,-77.4,[["Harbor Point",1,""]]],
+["North Carolina","Mocksville",35.89,-80.56,[["Lake Myers",1,""]]],
+["North Carolina","Chocowinity",35.51,-77.1,[["Twin Lakes",1,""]]],
+["North Carolina","Newport",34.79,-76.86,[["Whispering Pines",1,""],["Goose Creek",2,""]]],
+["North Carolina","Stella",34.77,-77.15,[["White Oak Shores",1,""]]],
+["North Carolina","Emerald Isle",34.68,-76.95,[["Emerald Isle RV Resort",2,""]]],
+["North Carolina","Asheville",35.6,-82.55,[["Scenic Community",2,""]]],
+["North Carolina","Holly Ridge",34.5,-77.56,[["Topsail Sound",2,""]]],
+["North Carolina","Cedar Point",34.69,-77.08,[["Waterway RV",2,""]]],
+["Ohio","Jefferson",41.74,-80.77,[["Kenisee Lake",0,"Midwest"]]],
+["Ohio","Wilmington",39.45,-83.83,[["Wilmington",0,"Midwest"]]],
+["Ohio","Sandusky",41.45,-82.71,[["Sandusky RV Resort",2,""]]],
+["Oregon","Bend",44.06,-121.31,[["Bend-Sunriver",0,"Northwest"]]],
+["Oregon","Cloverdale",45.21,-123.89,[["Pacific City",0,"Northwest"]]],
+["Oregon","Seaside",45.99,-123.92,[["Seaside",0,"Northwest"]]],
+["Oregon","Florence",43.98,-124.1,[["South Jetty",0,"Northwest"]]],
+["Oregon","South Beach",44.61,-124.05,[["Whalers Rest",0,"Northwest"]]],
+["Oregon","Welches",45.33,-121.96,[["Mt Hood Village",1,""]]],
+["Oregon","Fairview",45.54,-122.44,[["Portland Fairview",1,""]]],
+["Oregon","Turner",44.84,-122.95,[["Hope Valley Resort",2,""]]],
+["Pennsylvania","Lancaster",40.04,-76.31,[["Circle M",0,"Northeast"]]],
+["Pennsylvania","Dover",40.0,-76.85,[["Gettysburg Farm",0,"Northeast"]]],
+["Pennsylvania","Lebanon",40.34,-76.42,[["Hershey",0,"Northeast"]]],
+["Pennsylvania","Manheim",40.16,-76.4,[["PA Dutch Country",0,"Northeast"]]],
+["Pennsylvania","Scotrun",41.07,-75.32,[["Scotrun",0,"Northeast"]]],
+["Pennsylvania","East Stroudsburg",41.0,-75.18,[["Timothy Lake North",0,"Northeast"],["Timothy Lake South",0,"Northeast"]]],
+["Pennsylvania","Shartlesville",40.51,-76.1,[["Appalachian",1,""]]],
+["Pennsylvania","Gettysburg",39.83,-77.23,[["Drummer Boy",1,""],["Round Top",1,""]]],
+["Pennsylvania","Lenhartsville",40.57,-75.89,[["Robin Hill",1,""]]],
+["Pennsylvania","New Holland",40.1,-76.09,[["Spring Gulch",1,""]]],
+["Pennsylvania","Bowmansville",40.2,-76.02,[["Sun Valley",1,""]]],
+["Rhode Island","Westerly",41.38,-71.83,[["Timber Creek",2,""]]],
+["South Carolina","Fair Play",34.51,-82.98,[["Carolina Landing",0,"Southeast"]]],
+["South Carolina","Yemassee",32.69,-80.85,[["The Oaks at Point South",0,"Southeast"]]],
+["South Carolina","Myrtle Beach",33.69,-78.89,[["Carolina Shores RV Resort",2,""]]],
+["Tennessee","Saulsbury",35.05,-89.09,[["Cherokee Landing",0,"Southeast"]]],
+["Tennessee","Hohenwald",35.55,-87.55,[["Natchez Trace",0,"Southeast"]]],
+["Tennessee","Sevierville",35.87,-83.56,[["Pigeon Forge Landing RV Resort",2,""]]],
+["Texas","Bridgeport",33.21,-97.75,[["Bay Landing",0,"Southeast"]]],
+["Texas","Columbus",29.71,-96.54,[["Colorado River",0,"Southeast"]]],
+["Texas","Willis",30.42,-95.48,[["Lake Conroe",0,"Southeast"]]],
+["Texas","Point",32.93,-95.87,[["Lake Tawakoni",0,"Southeast"]]],
+["Texas","Gordonville",33.8,-96.85,[["Lake Texoma",0,"Southeast"]]],
+["Texas","Whitney",31.95,-97.32,[["Lake Whitney",0,"Southeast"]]],
+["Texas","Lakehills",29.6,-98.94,[["Medina Lake",0,"Southeast"]]],
+["Texas","Alamo",26.18,-98.12,[["Alamo Palms",1,""]]],
+["Texas","Weslaco",26.16,-97.99,[["Country Sunshine",1,""],["Leisure World",1,""],["Southern Comfort",1,""],["Trails End",1,""]]],
+["Texas","San Benito",26.13,-97.63,[["Fun-N-Sun",1,""]]],
+["Texas","Harlingen",26.19,-97.7,[["Lakewood",1,""],["Paradise Park",1,""],["Sunshine",1,""],["Tropic Winds",1,""]]],
+["Texas","Mercedes",26.15,-97.91,[["Paradise South",1,""]]],
+["Texas","Donna",26.17,-98.05,[["Victoria Palms RV Resort",1,""]]],
+["Utah","Hurricane",37.18,-113.29,[["St. George / Hurricane KOA Journey",2,""]]],
+["Virginia","Gloucester",37.41,-76.53,[["Chesapeake Bay",0,"Southeast"]]],
+["Virginia","Colonial Beach",38.25,-76.96,[["Harbor View",0,"Southeast"]]],
+["Virginia","Gladys",37.16,-79.08,[["Lynchburg",0,"Southeast"]]],
+["Virginia","Quinby",37.55,-75.73,[["Virginia Landing",0,"Southeast"]]],
+["Virginia","Williamsburg",37.27,-76.71,[["Williamsburg",0,"Southeast"]]],
+["Virginia","Urbanna",37.64,-76.57,[["Bethpage",1,""]]],
+["Virginia","Topping",37.59,-76.46,[["Grey's Point",1,""]]],
+["Washington","Blaine",48.99,-122.75,[["Birch Bay",0,"Northwest"]]],
+["Washington","Chehalis",46.66,-122.96,[["Chehalis",0,"Northwest"]]],
+["Washington","Quincy",47.23,-119.85,[["Crescent Bar",0,"Northwest"]]],
+["Washington","Concrete",48.54,-121.75,[["Grandy Creek",0,"Northwest"]]],
+["Washington","La Conner",48.39,-122.5,[["La Conner",0,"Northwest"]]],
+["Washington","Leavenworth",47.6,-120.66,[["Leavenworth",0,"Northwest"]]],
+["Washington","Newport",48.18,-117.04,[["Little Diamond",0,"Northwest"]]],
+["Washington","Seaview",46.33,-124.05,[["Long Beach",0,"Northwest"]]],
+["Washington","Bow",48.56,-122.4,[["Mount Vernon",0,"Northwest"]]],
+["Washington","Ocean City",47.07,-124.17,[["Oceana",0,"Northwest"]]],
+["Washington","Silver Creek",46.53,-122.58,[["Paradise",0,"Northwest"]]],
+["Washington","Monroe",47.86,-121.97,[["Thunderbird",0,"Northwest"]]],
+["Washington","Fall City",47.57,-121.89,[["Tall Chief",1,""]]],
+["Washington","Burlington",48.48,-122.33,[["Friday Creek",2,""]]],
+["Wisconsin","Wisconsin Dells",43.63,-89.77,[["Arrowhead",1,""]]],
+["Wisconsin","Milton",42.78,-88.94,[["Blackhawk",1,""],["Lakeland",1,""]]],
+["Wisconsin","Fremont",44.26,-88.86,[["Fremont",1,""]]],
+["Wisconsin","Wautoma",44.07,-89.29,[["Lake of the Woods",1,""]]],
+["Wisconsin","West Salem",43.9,-91.08,[["Neshonoc Lakeside",1,""]]],
+["Wisconsin","Plymouth",43.75,-87.98,[["Plymouth Rock",1,""]]],
+["Wisconsin","Sturgeon Bay",44.83,-87.38,[["Tranquil Timbers",1,""]]],
+["Wisconsin","Lyndon Station",43.71,-89.9,[["Yukon Trails",1,""]]],
+["British Columbia (Canada)","Lindell Beach",49.03,-122.02,[["Cultus Lake",0,"Northwest"]]]
+];
+// "campground|state": [official page, street address, amenity letters, nearby places, 55 if listed as 55+]
+const INFO=
+{
+"Hidden Cove|Alabama":["alabama/hidden-cove-rv-resort","687 County Rd. 3919, Arley, AL 35541","DpLwR",["Clarkson-Legg Covered Bridge, 15 miles","Bankhead National Forest, 23 miles","Ave Maria Grotto, 25 miles"]],
+"Gulf Shores RV Resort|Alabama":["alabama/gulf-shores-rv-resort","18717 Barefoot Wy., Gulf Shores, AL 36542"],
+"Verde Valley|Arizona":["arizona/verde-valley-rv-camping-resort","6400 E. Thousand Trails Rd., Cottonwood, AZ 86326","fhmkpwd",["Tuzigoot National Monument, 10 miles","Montezuma Castle, 12 miles","Montezuma Well, 13 miles","Sedona and Red Rock Country, 24 miles"]],
+"Araby Acres|Arizona":["arizona/araby-acres-rv-resort","6649 E. 32nd St., Yuma, AZ 85365",55],
+"Cactus Gardens|Arizona":["arizona/cactus-gardens-rv-resort","10657 S. Ave. 9E, Yuma, AZ 85365",55],
+"Capri|Arizona":["arizona/capri-rv-resort","3380 S. 4th Ave., Yuma, AZ 85365",55],
+"Desert Paradise|Arizona":["arizona/desert-paradise-rv-resort","10537 South Ave. 9E, Yuma, AZ 85365",55],
+"Foothill Village|Arizona":["arizona/foothill-village-rv-resort","12705 E. South Frontage Rd., Yuma, AZ 85367"],
+"Mesa Verde|Arizona":["arizona/mesa-verde-rv-resort","3649 S. 4th Ave., Yuma, AZ 85365",55],
+"Suni Sands|Arizona":["arizona/suni-sands-rv-resort","1960 E. 32nd St., Yuma, AZ 85365",55],
+"Casita Verde|Arizona":["arizona/casita-verde-rv-resort","2200 N. Trekell Rd., Casa Grande, AZ 85122",55],
+"Fiesta Grande|Arizona":["arizona/fiesta-grande-rv-resort","1511 E. Florence Blvd., Casa Grande, AZ 85122",55],
+"Foothills West|Arizona":["arizona/foothills-west-rv-resort","10167 N. Encore Dr., Casa Grande, AZ 85122",55],
+"Countryside|Arizona":["arizona/countryside-rv-resort","2701 S. Idaho Rd., Apache Junction, AZ 85119",55],
+"Golden Sun|Arizona":["arizona/golden-sun-rv-resort","999 W. Broadway Ave., Apache Junction, AZ 85120",55],
+"Meridian|Arizona":["arizona/meridian-rv-resort","1901 S. Meridian Rd., Apache Junction, AZ 85120",55],
+"Mesa Spirit|Arizona":["arizona/mesa-spirit-rv-resort","3020 E. Main St., Mesa, AZ 85213",55],
+"Monte Vista RV Resort|Arizona":["arizona/monte-vista-rv-resort","8865 E. Baseline Rd., Mesa, AZ 85209",55],
+"ViewPoint RV & Golf Resort|Arizona":["arizona/viewpoint-rv-golf-resort","8700 E. University Dr., Mesa, AZ 85207",55],
+"Paradise RV|Arizona":["arizona/paradise-rv-resort","10950 W. Union Hills Dr., Sun City, AZ 85373",55],
+"Venture In|Arizona":["arizona/venture-in-rv-resort","270 N. Clark Rd., Show Low, AZ 85901",55],
+"Voyager RV Resort & Hotel|Arizona":["arizona/voyager-rv-resort-hotel","8701 S. Kolb Rd., Tucson, AZ 85756",55],
+"Catherine's Landing|Arkansas":["arkansas/catherines-landing","1700 Shady Grove Rd., Hot Springs, AR 71901"],
+"Idyllwild|California":["california/idyllwild-rv-resort","24400 Canyon Trail Dr., Idyllwild, CA 92549","bfHSpwd",["Tahquitz Rock, 5 miles","Lake Fulmor, 5 miles","Pacific Crest Trail, 5 miles","Lake Hemet, 15 miles"]],
+"Lake Minden|California":["california/lake-minden-rv-resort","1256 Marcum Rd., Nicolaus, CA 95659","rfktvwd",["Feats of Clay terra cotta factory, 17 miles","Thunder Valley Casino, 19 miles","Old Sacramento, 23 miles"]],
+"Lake of the Springs|California":["california/lake-of-the-springs-rv-resort","14152 French Town Rd., Oregon House, CA 95962","Dfkpvd",["Los Verjeles Dam, on site","Collins Lake, 6 miles","New Bullards Bar Dam, 10 miles","Lost Lake, 20 miles"]],
+"Morgan Hill|California":["california/morgan-hill-rv-resort","12895 Uvas Rd., Morgan Hill, CA 95037","mptvwd",["Gilroy Gardens, 5 miles","Santa Cruz Beach Boardwalk, 35 miles","National Steinbeck Center, 36 miles","Monterey Peninsula, 50 miles"]],
+"Oakzanita Springs|California":["california/oakzanita-springs-rv-campground","11053 Hwy. 79, Descanso, CA 91916","hmkpw",["Green Valley Falls, 2 miles","Cuyamaca Peak, 7 miles","Cuyamaca Lake, 8 miles","San Diego Zoo, 40 miles"]],
+"Palm Springs|California":["california/palm-springs-rv-resort","77500 Varner Rd., Palm Desert, CA 92211","pshkwd",["Living Desert Zoo and Gardens, 10 miles","Palm Springs Air Museum, 12 miles","Aerial Tramway, 25 miles","Joshua Tree National Park, 45 miles"]],
+"Pio Pico|California":["california/pio-pico-rv-resort-campground","14615 Otay Lakes Rd., Jamul, CA 91935","bmkptwd",["Lower Otay Lake, 5 miles","Olympic training center, 6 miles","Balboa Park and Zoo, 30 miles","Mission Bay, 35 miles"]],
+"Ponderosa|California":["california/ponderosa-rv-resort","7291 Hwy. 49, Lotus, CA 95651","fRpw",["Marshall Gold Discovery park, 1 mile","Downtown Placerville, 12 miles","Apple Hill, 18 miles","California State Railroad Museum, 50 miles"]],
+"Rancho Oso|California":["california/rancho-oso-rv-camping-resort","3750 Paradise Rd., Santa Barbara, CA 93105","psHwod",["Santa Ynez River and Red Rock swimming holes","Lake Cachuma boat tours, 10 miles","Santa Ynez wine country, 25 miles"]],
+"Russian River|California":["california/russian-river-rv-campground","33655 Geysers Rd., Cloverdale, CA 95425","fvow",["Healdsburg Museum, 12 miles","Lake Sonoma Fish Hatchery, 15 miles","Pacific Ocean, 50 miles","Fort Ross, 65 miles"]],
+"San Benito|California":["california/san-benito-rv-camping-resort","16225 Cienega Rd., Paicines, CA 95043","bpwd",["Pinnacles National Park, 25 miles","Fremont Peak State Park, 35 miles","Monterey Bay Aquarium, 50 miles"]],
+"Snowflower|California":["california/snowflower-rv-resort","41776 Yuba Gap Dr., Emigrant Gap, CA 95715","bDfkpw",["Ski museum, 15 miles","Donner Lake, 25 miles","Firehouse Museum, 30 miles","Lake Tahoe, 40 miles"]],
+"Soledad Canyon|California":["california/soledad-canyon-rv-camping-resort","4700 Crown Valley Rd., Acton, CA 93510","hmkpWwd",["Vasquez Rocks, 12 miles","California Poppy Reserve, 20 miles","Devil's Punchbowl, 30 miles","Universal Studios, 40 miles"]],
+"Turtle Beach|California":["california/turtle-beach-rv-resort","703 E. Williamson Rd., Manteca, CA 95337","fRw",["Big League Dreams Sports Park, 5 miles","Manteca Bowl & Family Fun Center, 8 miles","Haggin Museum, 20 miles","Micke Grove Zoo, 29 miles"]],
+"Wilderness Lakes|California":["california/wilderness-lakes-rv-resort","30605 Briggs Rd., Menifee, CA 92584","fFkpsw",["Orange Empire Railway Museum, 12 miles","Lake Skinner, 13 miles","Old Town Temecula, 15 miles","San Diego Safari Park, 45 miles"]],
+"Yosemite Lakes|California":["california/yosemite-lakes-rv-resort","31191 Hardin Flat Rd., Groveland, CA 95321","Bhfv",["Rainbow Pools, 4 miles","Yosemite National Park, 5 miles","Half Dome and El Capitan, 30 miles","Cherry Lake, 40 miles"]],
+"Marina Dunes|California":["california/marina-dunes-rv-park","3330 Dunes Dr., Marina, CA 93933"],
+"Oceanside|California":["california/oceanside-rv-resort","1510 S. Coast Hwy., Oceanside, CA 92054"],
+"Pacific Dunes Ranch|California":["california/pacific-dunes-ranch-rv-resort","1205 Silver Spur Pl., Oceano, CA 93445"],
+"Palm Springs Oasis|California":["california/palm-springs-oasis-rv-resort","36-100 Date Palm Dr., Cathedral City, CA 92234"],
+"Pilot Knob|California":["california/pilot-knob-rv-resort","3707 Highway 80 Frontage Rd., Winterhaven, CA 92283"],
+"San Francisco|California":["california/san-francisco-rv-resort","700 Palmetto Ave., Pacifica, CA 94044"],
+"Santa Cruz Ranch|California":["california/santa-cruz-ranch-rv-resort","917 Disc Dr., Scotts Valley, CA 95066"],
+"Tahoe Valley|California":["california/tahoe-valley-campground","1175 Melba Dr., South Lake Tahoe, CA 96150"],
+"Yosemite RV Resort|California":["california/yosemite-rv-resort","34094 CA State Highway 41, Coarsegold, CA 93614"],
+"Blue Mesa Recreational Ranch|Colorado":["colorado/thousand-trails-blue-mesa-recreational-ranch","27601 West Highway 50, Gunnison, CO 81230","fmspw",["Gunnison City Park, 1 mile","Curecanti National Recreation Area, 3.3 miles","Downtown Gunnison, 13 miles","Black Canyon National Park, 48 miles"]],
+"Garden of the Gods RV Resort|Colorado":["colorado/garden-of-the-gods-rv-resort","3704 W. Colorado Ave., Colorado Springs, CO 80904"],
+"Golden Terrace South RV|Colorado":["colorado/golden-terrace-south-rv",""],
+"Orlando|Florida":["florida/orlando-rv-resort","2110 Thousand Trails Blvd., Clermont, FL 34714","fFkSpwd",["Walt Disney World, 9 miles","Universal Studios, 20 miles","SeaWorld, 25 miles"]],
+"Clerbrook Golf & RV Resort|Florida":["florida/clerbrook-golf-rv-resort","20005 Hwy. 27 N, Clermont, FL 34715"],
+"Lake Magic|Florida":["florida/lake-magic-rv-resort","9600 Hwy. 192 West, Clermont, FL 34714"],
+"Peace River|Florida":["florida/peace-river-rv-camping-resort","2555 U.S. Hwy. 17 South, Wauchula, FL 33873","DmkSpsd",["Peace River Wildlife Center, ½ mile","Cracker Trail Museum, ½ mile","Paynes Creek State Park, 10 miles"]],
+"Three Flags|Florida":["florida/three-flags-rv-campground","1755 E. State Rd. 44, Wildwood, FL 34785","bhkmGpw",["The Villages, 3 miles","Disney World, 50 miles","SeaWorld, 56 miles","Busch Gardens, 70 miles"]],
+"Barrington Hills|Florida":["florida/barrington-hills-rv-resort","9412 New York Ave., Hudson, FL 34667"],
+"Breezy Hill|Florida":["florida/breezy-hill-rv-resort","800 N.E. 48th St., Pompano Beach, FL 33064"],
+"Highland Woods|Florida":["florida/highland-woods-rv-resort","800 N.E. 48th St., Pompano Beach, FL 33064"],
+"Bulow|Florida":["florida/bulow-rv-resort","3345 Old Kings Rd. South, Flagler Beach, FL 32136"],
+"Clover Leaf Forest RV Resort|Florida":["florida/clover-leaf-forest-rv-resort","910 N. Broad St., Brooksville, FL 34601"],
+"Crystal Isles|Florida":["florida/crystal-isles-rv-resort","11419 W. Ft. Island Trail, Crystal River, FL 34429"],
+"Fiesta Key|Florida":["florida/fiesta-key-rv-resort","70001 Overseas Hwy., Long Key, FL 33001"],
+"Forest Lake Village|Florida":["florida/forest-lake-village","41219 Hockey Dr., Zephyrhills, FL 33540"],
+"Fort Myers Beach|Florida":["florida/fort-myers-beach-rv-resort","16299 San Carlos Blvd., Fort Myers, FL 33908"],
+"Gulf Air|Florida":["florida/gulf-air-rv-resort","17279 San Carlos Blvd., Fort Myers Beach, FL 33931"],
+"Gulf View|Florida":["florida/gulf-view-rv-resort","10205 Burnt Store Rd., Punta Gorda, FL 33950"],
+"Harbor Lakes RV Resort|Florida":["florida/harbor-lakes-rv-resort","3737 El Jobean Rd., Port Charlotte, FL 33953"],
+"Holiday Travel|Florida":["florida/holiday-travel-park","1622 Aires Dr., Holiday, FL 34690"],
+"Miami Everglades|Florida":["florida/miami-everglades-rv-resort","20675 SW 162nd Ave., Miami, FL 33187"],
+"Pioneer Village|Florida":["florida/pioneer-village-rv-resort","7974 Samville Rd., North Fort Myers, FL 33917"],
+"Sunseekers|Florida":["florida/sunseekers-rv-park","19701 N. Tamiami Trail, Fort Myers, FL 33903",55],
+"Ramblers Rest|Florida":["florida/ramblers-rest-rv-campground","1300 North River Rd., Venice, FL 34293"],
+"Riverside|Florida":["florida/riverside-rv-resort","9770 SW County Road 769, Arcadia, FL 34269"],
+"Toby's|Florida":["florida/tobys-rv-resort","3550 N.E. Hwy. 70, Arcadia, FL 34266"],
+"Rose Bay|Florida":["florida/rose-bay-rv-resort","5200 S. Nova Rd., Port Orange, FL 32127"],
+"Royal Coachman|Florida":["florida/royal-coachman-rv-resort","1070 Laurel Rd. East, Nokomis, FL 34275"],
+"Sherwood Forest|Florida":["florida/sherwood-forest-rv-resort","5300 W. Irlo Bronson Hwy., Kissimmee, FL 34746"],
+"Tropical Palms|Florida":["florida/tropical-palms-rv-resort","2650 Holiday Trail, Kissimmee, FL 34746"],
+"Silver Dollar RV Resort|Florida":["florida/silver-dollar-rv-resort","12515 Silver Dollar Dr., Odessa, FL 33556"],
+"Southern Palms|Florida":["florida/southern-palms-rv-resort","One Avocado Ln., Eustis, FL 32726"],
+"Space Coast|Florida":["florida/space-coast-rv-resort","820 Barnes Blvd., Rockledge, FL 32955"],
+"Sunshine Holiday|Florida":["florida/sunshine-holiday-ft-lauderdale","2802 W. Oakland Park Blvd., Fort Lauderdale, FL 33311"],
+"Sunshine Holiday Daytona|Florida":["florida/sunshine-holiday-daytona","1701 North U.S. Hwy. 1, Ormond Beach, FL 32174"],
+"Sunshine Key|Florida":["florida/sunshine-key-rv-resort-marina","38801 Overseas Hwy., Big Pine Key, FL 33043"],
+"Sunshine Travel|Florida":["florida/sunshine-travel-rv-resort","9455 108th Ave., Vero Beach, FL 32967"],
+"Terra Ceia|Florida":["florida/terra-ceia-rv-resort","9303 Bayshore Rd., Palmetto, FL 34221"],
+"Topics|Florida":["florida/topics-rv-resort","13063 County Line Rd., Spring Hill, FL 34609",55],
+"Tranquility Lakes|Florida":["florida/tranquility-lakes-rv-resort","4100 Burnt Store Rd., Cape Coral, FL 33933"],
+"Vacation Village|Florida":["florida/vacation-village-rv-resort","6900 Ulmerton Rd., Largo, FL 33771"],
+"Winter Garden|Florida":["florida/winter-garden-rv-resort","13905 W. Colonial Dr., Winter Garden, FL 34787"],
+"Winter Quarters Manatee|Florida":["florida/winter-quarters-manatee-rv","800 Kay Rd. NE, Bradenton, FL 34212"],
+"Winter Quarters Pasco|Florida":["florida/winter-quarters-pasco-rv-resort","21632 State Rd. 54, Lutz, FL 33549"],
+"Fort Myers / Pine Island KOA Holiday|Florida":["florida/pine-island-rv-resort","5120 Stringfellow Rd., St. James City, FL 33956"],
+"Live Oak Landing RV Park|Florida":["florida/live-oak-landing-rv-park","229 Pitts Ave., Freeport, FL 32439"],
+"Okeechobee KOA Resort|Florida":["florida/okeechobee-koa-resort","4276 US Highway 441 South, Okeechobee, FL 34974"],
+"Hiawassee KOA Holiday|Georgia":["georgia/hiawassee-koa","751 Gander Gap Rd., Hiawassee, GA 30546"],
+"Pine Mountain RV Resort|Georgia":["georgia/pine-mountain-rv-resort","8804 Hamilton Rd., Pine Mountain, GA 31822"],
+"Pine Country|Illinois":["illinois/pine-country-rv-camping-resort","5710 Shattuck Rd., Belvidere, IL 61008","hfeRSpw",["Boone County Fairgrounds, 3 miles","Midway Village Museum, 12 miles","Illinois Railway Museum, 15 miles","Chicago, 75 miles"]],
+"O'Connell's|Illinois":["illinois/oconnells-rv-campground","970 Green Wing Rd., Amboy, IL 61310"],
+"Horseshoe Lakes|Indiana":["indiana/horseshoe-lakes-rv-campground","12962 S. 225 W, Clinton, IN 47842","bDfgeSpt",["Ernie Pyle Visitor Center, 5 miles","Billie Creek Village, 20 miles","Covered Bridge Festival, 20 miles"]],
+"Indian Lakes|Indiana":["indiana/indian-lakes-rv-campground","7234 E. State Rd. 46, Batesville, IN 47006","Dfgepw",["Covered bridge, 10 miles","Whitewater, 25 miles","Cincinnati Zoo, 40 miles","Indianapolis Zoo, 65 miles"]],
+"Twin Mills|Indiana":["indiana/twin-mills-camping-resort","1675 W. SR 120, Howe, IN 46746"],
+"Lakeside|Indiana":["indiana/lakeside-rv-resort","7089 N. Chicago Rd., New Carlisle, IN 46552"],
+"Diamond Caverns RV & Golf Resort|Kentucky":["kentucky/diamond-caverns-rv-golf-club","1878 Mammoth Cave Pkwy., Park City, KY 42160","bFgpw",["Mammoth Cave National Park, 7 miles","National Corvette Museum, 22 miles"]],
+"Moody Beach|Maine":["maine/moody-beach-rv-campground","266 Post Rd., Wells, ME 04090","pswcd",["Perkins Cove, 2 miles","Whale watching, 3 miles","York's Wild Kingdom, 4 miles","Nubble Lighthouse, 4 miles"]],
+"Mt Desert Narrows|Maine":["maine/mt-desert-narrows-camping-resort","1219 State Hwy. 3, Bar Harbor, ME 04609"],
+"Narrows Too|Maine":["maine/narrows-too-camping-resort","1150 Bar Harbor Rd., Trenton, ME 04605"],
+"Patten Pond|Maine":["maine/patten-pond-camping-resort","1470 Bucksport Rd., Ellsworth, ME 04605"],
+"Pinehirst|Maine":["maine/pinehirst-rv-resort-campground","7 Oregon Ave., Old Orchard Beach, ME 04064"],
+"Gateway to Cape Cod|Massachusetts":["massachusetts/gateway-to-cape-cod-rv","90 Stevens Rd., Rochester, MA 02770","fRSwCp",["Historic Plymouth, 20 miles","Hyannis, 35 miles","Martha's Vineyard ferry, 35 miles","Boston, 55 miles"]],
+"Sturbridge|Massachusetts":["massachusetts/sturbridge-rv-resort","19 Mashapaug Rd., Sturbridge, MA 01566","bfgRw",["Old Sturbridge Village, 3 miles","Worcester Center for Crafts, 22 miles","Fruitlands Museum, 38 miles"]],
+"Old Chatham Road|Massachusetts":["massachusetts/old-chatham-road-rv-campground","310 Old Chatham Rd., South Dennis, MA 02660"],
+"Bear Cave|Michigan":["michigan/bear-cave-rv-campground","4085 Bear Cave Rd., Buchanan, MI 49107","DfRSp",["Fernwood Botanical Garden, 6 miles","Tabor Hill Winery, 7 miles","Lake Michigan, 20 miles","Notre Dame, 35 miles"]],
+"St. Clair|Michigan":["michigan/st-clair-rv-resort","1299 Wadhams Rd., St. Clair, MI 48079","fmkSpwGd",["St. Clair River, 5 miles","Blue Water Bridge, 12 miles","Lake Huron, 15 miles","Henry Ford Museum, 60 miles"]],
+"Las Vegas|Nevada":["nevada/thousand-trails-las-vegas-rv-resort","4295 Boulder Hwy., Las Vegas, NV 89121","Rpswd",["Natural History Museum, 7 miles","Clark County Museum, 11 miles","Red Rock Canyon, 20 miles","Hoover Dam and Lake Mead, 30 miles"]],
+"Pine Acres|New Hampshire":["new-hampshire/pine-acres-resort","74 Freetown Rd., Raymond, NH 03077"],
+"Sandy Beach|New Hampshire":["new-hampshire/sandy-beach-rv-camping-resort","677 Clement Hill Rd., Contoocook, NH 03229"],
+"Tuxbury Pond|New Hampshire":["new-hampshire/tuxbury-pond-rv-resort","167 Campground Rd., South Hampton, NH 03827"],
+"Chestnut Lake|New Jersey":["new-jersey/chestnut-lake-rv-campground","631 Chestnut Neck Rd., Port Republic, NJ 08241","fRSpw",["Smithville, 4 miles","Forsythe Wildlife Refuge, 6 miles","Storybook Land, 15 miles","Atlantic City Boardwalk, 20 miles"]],
+"Lake & Shore|New Jersey":["new-jersey/lake-shore-rv-resort","515 Corson Tavern Rd., Ocean View, NJ 08230","bDfFepw",["Cape May County Zoo, 10 miles","Avalon and Sea Isle City beaches, 12 miles","Wildwood Boardwalk, 15 miles","Cape May, 20 miles"]],
+"Echo Farms|New Jersey":["new-jersey/echo-farms-campground","3066 North Route 9, Ocean View, NJ 08230"],
+"Sea Pines|New Jersey":["new-jersey/sea-pines-rv-resort-campground","1539 Route 9, Swainton, NJ 08210","lGocBvm",["Cape May County Zoo, 2 miles","Wildwood Boardwalk, 5 miles","Ocean City Boardwalk, 7 miles","Atlantic City, 20 miles"]],
+"Acorn|New Jersey":["new-jersey/acorn-campground","419 Route 47 South, Green Creek, NJ 08219"],
+"King Nummy Trail|New Jersey":["new-jersey/king-nummy-trail-campground","205 Route 47 South, Cape May Court House, NJ 08210"],
+"Mays Landing|New Jersey":["new-jersey/mays-landing-campground","1079 12th Ave., Mays Landing, NJ 08330"],
+"Whippoorwill|New Jersey":["new-jersey/whippoorwill-campground","810 Route 9 South, Marmora, NJ 08223"],
+"Pine Haven|New Jersey":["new-jersey/pine-haven-camping-resort","2339 Route 9 North, Cape May Court House, NJ 08210"],
+"Red Oak Shores|New Jersey":["new-jersey/red-oak-shores","60 Corson Tavern Rd., Ocean View, NJ 08230"],
+"Rondout Valley|New York":["new-york/rondout-valley-rv-campground","105 Mettacahonts Rd., Accord, NY 12404","fFSpwme",["Skate Time 209, ½ mile","Kelder's Farm, 1 mile","Minnewaska State Park, 14½ miles","Historic Kingston, 19 miles"]],
+"Alpine Lake|New York":["new-york/alpine-lake-rv-resort","78 Heath Rd., Corinth, NY 12822"],
+"Brennan Beach|New York":["new-york/brennan-beach-rv-resort","80 Brennan Beach, Pulaski, NY 13142"],
+"Lake George Escape|New York":["new-york/lake-george-escape-campground","175 East Schroon River Rd., Lake George, NY 12845"],
+"Lake George Schroon Valley|New York":["new-york/lake-george-schroon-valley-resort","1730 Schroon River Rd., Warrensburg, NY 12885"],
+"Forest Lake|North Carolina":["north-carolina/forest-lake-rv-camping-resort","192 Thousand Trails Dr., Advance, NC 27006","otBfepwd",["Yadkin River, ¼ mile","Lexington, 10 miles","Winston-Salem, 20 miles","Reynolda Village, 35 miles"]],
+"Green Mountain|North Carolina":["north-carolina/green-mountain-park","2495 Dimmette Rd., Lenoir, NC 28645","fmSpC",["Blowing Rock, 22 miles","Tweetsie Railroad, 26 miles","Grandfather Mountain, 41 miles"]],
+"Lake Gaston|North Carolina":["north-carolina/lake-gaston-rv-camping-resort","561 Fleming Dairy Rd., Littleton, NC 27850","DfeRSpwd",["Antiquing in Wilson, 60 miles","Raleigh, 85 miles","North Carolina Zoo, 130 miles"]],
+"Harbor Point|North Carolina":["north-carolina/harbor-point-rv-park","100 Ocracoke Rd., Sneads Ferry, NC 28460"],
+"Lake Myers|North Carolina":["north-carolina/lake-myers-rv-camping-resort","2862 U.S. 64 West, Mocksville, NC 27028"],
+"Twin Lakes|North Carolina":["north-carolina/twin-lakes-rv-camping-resort","1618 Memory Ln., Chocowinity, NC 27817"],
+"Whispering Pines|North Carolina":["north-carolina/whispering-pines-campground","2791 NC Hwy. 24, Newport, NC 28570"],
+"Goose Creek|North Carolina":["north-carolina/goose-creek-rv-camping-resort","350 Red Barn Rd., Newport, NC 28570"],
+"White Oak Shores|North Carolina":["north-carolina/white-oak-shores","400 Wetherington Landing Rd., Stella, NC 28582"],
+"Emerald Isle RV Resort|North Carolina":["north-carolina/emerald-isle-rv-resort","9102 Coast Guard Rd., Emerald Isle, NC 28594"],
+"Scenic Community|North Carolina":["north-carolina/scenic-rv-resort","1314 Tunnel Rd., Asheville, NC 28805"],
+"Topsail Sound|North Carolina":["north-carolina/topsail-sound-rv-park","734 Morris Landing Rd., Holly Ridge, NC 28445"],
+"Waterway RV|North Carolina":["north-carolina/waterway-rv-resort","850 Cedar Point Blvd., Cedar Point, NC 28584"],
+"Kenisee Lake|Ohio":["ohio/kenisee-lake-rv-campground","2021 Mill Creek Rd., Jefferson, OH 44047","bfgkeptw",["AC&J Scenic Railroad, 4 miles","Chapel Hills Golf Course, 8 miles","Adventure Zone, 17 miles","Waldameer Park, 53 miles"]],
+"Wilmington|Ohio":["ohio/wilmington-rv-resort","1786 State Route 380, Wilmington, OH 45177","fpsmGw",["Caesar Creek nature center, 8 miles","Fort Ancient, 15 miles","Kings Island, 23 miles","Air Force Museum, 40 miles"]],
+"Sandusky RV Resort|Ohio":["ohio/sandusky-rv-resort","6703 Milan Rd., Sandusky, OH 44870"],
+"Bend-Sunriver|Oregon":["oregon/bend-sunriver-rv-campground","17480 S. Century Dr., Bend, OR 97707","fmkptwd",["Sunriver, 4 miles","Lava River Caves, 6 miles","Lava Butte Lookout, 8 miles","Lava Cast Forest, 11 miles"]],
+"Pacific City|Oregon":["oregon/pacific-city-rv-camping-resort","30000 Sandlake Rd., Cloverdale, OR 97112","mkiw",["Three Arch Rocks Wildlife Refuge, 10 miles","Tillamook Air Museum, 18 miles","Tillamook Cheese Factory, 22 miles"]],
+"Seaside|Oregon":["oregon/seaside-rv-resort","1703 12th Ave., Seaside, OR 97138","Fmwkitd",["Seaside Aquarium, 1.5 miles","Wheel Fun Rentals, 1.5 miles","Cannon Beach, 10 miles","Columbia River Maritime Museum, 16.5 miles"]],
+"South Jetty|Oregon":["oregon/south-jetty-rv-camping-resort","5010 South Jetty Rd., Florence, OR 97439","fkRSpwd",["Oregon Dunes","Siuslaw Museum, 1 mile","Florence Old Town, 1 mile","Sea Lion Caves, 12 miles"]],
+"Whalers Rest|Oregon":["oregon/whalers-rest-rv-camping-resort","50 SE 123rd St., South Beach, OR 97366","hFkistwd",["Oregon Coast Aquarium, 4 miles","Hatfield Marine Science Center, 4 miles","Newport, 5 miles"]],
+"Mt Hood Village|Oregon":["oregon/mt-hood-village-rv-resort","65000 E. Hwy. 26, Welches, OR 97067"],
+"Portland Fairview|Oregon":["oregon/portland-fairview-rv-park","21401 NE Sandy Blvd., Fairview, OR 97024"],
+"Hope Valley Resort|Oregon":["oregon/hope-valley-resort",""],
+"Circle M|Pennsylvania":["pennsylvania/circle-m-rv-camping-resort","2111 Millersville Rd., Lancaster, PA 17603","fmkSpw",["Dutch Apple Dinner Theatre, 8 miles","Strasburg Railroad, 16 miles","Dutch Wonderland, 16 miles","Hersheypark, 32 miles"]],
+"Gettysburg Farm|Pennsylvania":["pennsylvania/gettysburg-farm-rv-campground","6200 Big Mount Rd., Dover, PA 17315","fRSpw",["Utz chip factory, 15 miles","Harley-Davidson museum, 17 miles","Gettysburg battlefield, 18 miles"]],
+"Hershey|Pennsylvania":["pennsylvania/hershey-rv-camping-resort","493 South Mt. Pleasant Rd., Lebanon, PA 17042","fRptw",["Hershey's Chocolate World, 6 miles","Indian Echo Caverns, 12 miles","Pennsylvania Dutch Country, 20 miles"]],
+"PA Dutch Country|Pennsylvania":["pennsylvania/pa-dutch-country-rv-resort","185 Lehman Rd., Manheim, PA 17545","eRmpw",["Pennsylvania Renaissance Faire, ½ mile","Sturgis Pretzel House, 15 miles","Hersheypark, 26 miles"]],
+"Scotrun|Pennsylvania":["pennsylvania/scotrun-rv-resort","Route 611, Scotrun, PA 18355","fRSpmw",["Crossings Premium Outlets, 1½ miles","Camelbeach Waterpark, 5 miles","Quiet Valley farm, 6 miles","Kalahari Waterpark, 7 miles"]],
+"Timothy Lake North|Pennsylvania":["pennsylvania/timothy-lake-north-rv","6837 Timothy Lake Rd., East Stroudsburg, PA 18302","Dfmpwyv",["Fernwood golf and horseback riding, 4 miles","Bushkill Falls, 10 miles","Shawnee Mountain, 10 miles","Camelback, 25 miles"]],
+"Timothy Lake South|Pennsylvania":["pennsylvania/timothy-lake-south-rv","2043 Allegheny Ln., East Stroudsburg, PA 18302","pzyS",["Pocono Indian Museum, 6 miles","Marshalls Creek Flea Market, 9 miles","Pocono Snake & Animal Farm, 10 miles"]],
+"Appalachian|Pennsylvania":["pennsylvania/appalachian-rv-campground","60 Motel Dr., Shartlesville, PA 19554"],
+"Drummer Boy|Pennsylvania":["pennsylvania/drummer-boy-camping-resort","1300 Hanover St., Gettysburg, PA 17325"],
+"Round Top|Pennsylvania":["pennsylvania/round-top-campground","180 Knight Rd., Gettysburg, PA 17325"],
+"Robin Hill|Pennsylvania":["pennsylvania/robin-hill-rv-resort-campground","149 Robin Hill Rd., Lenhartsville, PA 19534"],
+"Spring Gulch|Pennsylvania":["pennsylvania/spring-gulch-rv-campground","475 Lynch Rd., New Holland, PA 17557"],
+"Sun Valley|Pennsylvania":["pennsylvania/sun-valley-rv-resort","451 E. Maple Grove Rd., Bowmansville, PA 17507"],
+"Timber Creek|Rhode Island":["rhode-island/timber-creek-rv-resort","118 Dunns Corner Rd., Westerly, RI 02891"],
+"Carolina Landing|South Carolina":["south-carolina/carolina-landing-rv-resort","120 Carolina Landing Dr., Fair Play, SC 29643","DfFpw",["South Carolina Botanical Garden, 20 miles","Greenville Zoo, 49 miles","Whitewater Falls, 50 miles"]],
+"The Oaks at Point South|South Carolina":["south-carolina/the-oaks-at-point-south-rv","1292 Campground Rd., Yemassee, SC 29945","bfRpw",["Hunting Island State Park, 45 miles","Savannah, 56 miles","Hilton Head Island, 63 miles","Charleston, 63 miles"]],
+"Carolina Shores RV Resort|South Carolina":["south-carolina/carolina-shores","5403 S. Kings Highway, Myrtle Beach, SC 29575"],
+"Cherokee Landing|Tennessee":["tennessee/cherokee-landing-campground","1385 Old State Line Rd., Saulsbury, TN 38067","fRSptw",["Shiloh National Military Park, 34 miles","Tennessee River, 43 miles","Memphis Zoo, 65 miles","Graceland, 65 miles"]],
+"Natchez Trace|Tennessee":["tennessee/natchez-trace-rv-campground","1363 Napier Rd., Hohenwald, TN 38462","DfrSCpd",["Natchez Trace Parkway, ½ mile","Buffalo River, 3 miles","Elephant Sanctuary, 15 miles"]],
+"Pigeon Forge Landing RV Resort|Tennessee":["tennessee/pigeon-forge-landing-rv-resort","455 Lonesome Valley Rd., Sevierville, TN 37862"],
+"Bay Landing|Texas":["texas/bay-landing-rv-campground","2305 W. Hwy. 380, Bridgeport, TX 76426","DbfpLmwd",["Runaway Bay Golf Club, 2 miles","Fort Worth Stockyards, 35 miles","Fort Worth Zoo, 48 miles","Six Flags Over Texas, 50 miles"]],
+"Colorado River|Texas":["texas/colorado-river-rv-campground","1062 Thousand Trails Ln., Columbus, TX 78934","hsmkpwd",["Colorado River","Fayette Lake, 15 miles","Blue Bell Creameries, 40 miles"]],
+"Lake Conroe|Texas":["texas/lake-conroe-rv-camping-resort","11720 Thousand Trails Rd., Willis, TX 77318","Lpshrtwd",["Willis old town, 3 miles","Heritage House, 9 miles","Old Town Spring, 25 miles","Sam Houston Memorial Museum, 28 miles"]],
+"Lake Tawakoni|Texas":["texas/lake-tawakoni-rv-campground","1246 Rains Co. Rd. 1470, Point, TX 75472","Dfpwmd",["Edgewood Heritage Park, 12 miles","Tanger Outlets, 25 miles","Canton Trade Days, 26 miles"]],
+"Lake Texoma|Texas":["texas/lake-texoma-rv-campground","209 Thousand Trails Dr., Gordonville, TX 76245","zmeopd",["Hagerman National Wildlife Refuge, 17 miles","Frank Buck Zoo, 25 miles","Denison Dam, 40 miles"]],
+"Lake Whitney|Texas":["texas/lake-whitney-rv-campground","417 Thousand Trails Dr., Whitney, TX 76692","HpshCwd",["Fishing barges, 5 miles","Lake Whitney Dam, 10 miles","Outlets at Hillsboro, 20 miles","Fossil Rim Wildlife Center, 40 miles"]],
+"Medina Lake|Texas":["texas/medina-lake-rv-campground","215 Spettle Rd., Lakehills, TX 78063","DfeSpw",["Bandera dude ranches, 20 miles","SeaWorld, 20 miles","San Antonio Zoo, 45 miles","Natural Bridge Caverns, 50 miles"]],
+"Alamo Palms|Texas":["texas/alamo-palms-rv-resort","1341 W. Business Hwy. 83, Alamo, TX 78516",55],
+"Country Sunshine|Texas":["texas/country-sunshine-rv-resort","1601 S. Airport Rd., Weslaco, TX 78596",55],
+"Leisure World|Texas":["texas/leisure-world-rv-resort","400 E. 18th St., Weslaco, TX 78596",55],
+"Southern Comfort|Texas":["texas/southern-comfort-rv-resort","1501 S. Airport Dr., Weslaco, TX 78596",55],
+"Trails End|Texas":["texas/trails-end-rv-resort","2001 S. Texas Blvd., Weslaco, TX 78596",55],
+"Fun-N-Sun|Texas":["texas/fun-n-sun-rv-resort","1400 Zillock Rd., San Benito, TX 78586",55],
+"Lakewood|Texas":["texas/lakewood-rv-resort","4525 Graham Rd., Harlingen, TX 78552",55],
+"Paradise Park|Texas":["texas/paradise-park-rv-resort","1201 N. Expressway 77, Harlingen, TX 78552",55],
+"Sunshine|Texas":["texas/sunshine-rv-resort","1900 Grace Ave., Harlingen, TX 78550",55],
+"Tropic Winds|Texas":["texas/tropic-winds-rv-resort","1501 N. Loop 499, Harlingen, TX 78550",55],
+"Paradise South|Texas":["texas/paradise-south-rv-resort","9099 N. Mile 2 West Rd., Mercedes, TX 78570",55],
+"Victoria Palms RV Resort|Texas":["texas/victoria-palms-rv-resort","602 N. Victoria Rd., Donna, TX 78537",55],
+"St. George / Hurricane KOA Journey|Utah":["utah/st-george-koa-campground","5800 North Old Hwy. 91, Hurricane, UT 84737"],
+"Chesapeake Bay|Virginia":["virginia/chesapeake-bay-rv-resort","12014 Trails Ln., Gloucester, VA 23061","DfLkepmd",["Yorktown and Jamestown","Gloucester and Mathews villages, 13 miles","Colonial Downs, 32 miles"]],
+"Harbor View|Virginia":["virginia/harbor-view-rv-camping-resort","15 Harbor View Circle, Colonial Beach, VA 22443","Dfp",["George Washington's Birthplace, 2 miles","Westmoreland Berry Farm, 5 miles","Westmoreland State Park, 8 miles","Stratford Hall, 10 miles"]],
+"Lynchburg|Virginia":["virginia/lynchburg-rv-resort","405 Mollies Creek Rd., Gladys, VA 24554","fkeSptw",["Blue Ridge Parkway, 45 miles","Natural Bridge, 50 miles","Smith Mountain Lake, 50 miles","Monticello, 65 miles"]],
+"Virginia Landing|Virginia":["virginia/virginia-landing-rv-campground","40226 Upshur Neck Rd., Quinby, VA 23423","DfRSpw",["Chincoteague Wildlife Refuge, 32 miles","NASA Wallops, 45 miles","Ocean City, 80 miles"]],
+"Williamsburg|Virginia":["virginia/williamsburg-rv-camping-resort","4301 Rochambeau Dr., Williamsburg, VA 23188","kRSp",["Colonial Williamsburg, 9 miles","Busch Gardens, 12 miles","Water Country USA, 12 miles","Jamestown, 15 miles"]],
+"Bethpage|Virginia":["virginia/bethpage-camp-resort","679 Brown's Ln., Urbanna, VA 23175"],
+"Grey's Point|Virginia":["virginia/grey-s-point-camp","3601 Grey's Point Rd., Topping, VA 23169"],
+"Birch Bay|Washington":["washington/birch-bay-rv-campground","8418 Harborview Rd., Blaine, WA 98230","bFRpwd",["Hovander Homestead Park, 14 miles","Berthusen Park, 15 miles","Vancouver Aquarium, 40 miles","Mount Baker, 60 miles"]],
+"Chehalis|Washington":["washington/chehalis-rv-camping-resort","2228 Centralia Alpha Rd., Chehalis, WA 98532","bHmpwd",["Mayfield Dam, 18 miles","Salmon hatchery, 23 miles","Mount Rainier Scenic Railroad, 50 miles","Mount Rainier, 70 miles"]],
+"Crescent Bar|Washington":["washington/crescent-bar-rv-resort","9252 Crescent Bar Rd. NW, Quincy, WA 98848","gRptw",["Fishing, 1 mile","Leavenworth, 25 miles","Gorge Amphitheatre, 26 miles","Mission Ridge Ski Area, 37 miles"]],
+"Grandy Creek|Washington":["washington/grandy-creek-rv-campground","7370 Russell Rd., Concrete, WA 98237","bmyRpsd",["San Juan Islands whale watching, 40 miles","Diablo Lake, 45 miles","North Cascades, 45 miles"]],
+"La Conner|Washington":["washington/la-conner-rv-camping-resort","16362 Snee Oosh Rd., La Conner, WA 98257","fFkew",["La Conner Quilt and Textile Museum, 3 miles","Museum of Northwest Art, 4 miles","Deception Pass Bridge, 12 miles"]],
+"Leavenworth|Washington":["washington/leavenworth-rv-campground","20752 Chiwawa Loop Rd., Leavenworth, WA 98826","bmkptw",["Chiwawa River, borders the park","Fish Lake, 4 miles","Lake Wenatchee, 5 miles","Icicle River, 20 miles"]],
+"Little Diamond|Washington":["washington/little-diamond-rv-campground","1002 McGowen Rd., Newport, WA 99156","bfpvw",["Diamond Lake, 1 mile","Cat Tales Zoological Park, 25 miles","Priest Lake, 30 miles","Spokane Riverfront Park, 35 miles"]],
+"Long Beach|Washington":["washington/long-beach-rv-camping-resort","2215 Willows Rd., Seaview, WA 98644","Bbpsvw",["World Kite Museum, 2 miles","North Head Lighthouse, 2.5 miles","Lewis & Clark Interpretive Center, 3 miles"]],
+"Mount Vernon|Washington":["washington/mount-vernon-rv-campground","5409 North Darrk Ln., Bow, WA 98232","mkSpwd",["Chuckanut Drive, 5 miles","North Cascades Scenic Highway, 10 miles","Fairhaven Historic District, 15 miles"]],
+"Oceana|Washington":["washington/oceana-rv-camping-resort","2733 State Route 109, Ocean City, WA 98569","fRw",["Quinault Beach, 4 miles","Whale watching, 5 miles","Surfing, 5 miles","Horseback riding, 5 miles"]],
+"Paradise|Washington":["washington/paradise-rv-campground","173 Salem Plant Rd., Silver Creek, WA 98585","Defkptwd",["DeGoede Bulb Farm, 7 miles","Riffe Lake and Mayfield Lake fishing, 6–30 miles","Mt. Rainier, 49 miles","Mt. St. Helens, 100 miles"]],
+"Thunderbird|Washington":["washington/thunderbird-rv-camping-resort","26702 Ben Howard Rd., Monroe, WA 98272","hfRSpwd",["Horseback riding, 7 miles","Golf, 8 miles","Hot air ballooning, 15 miles"]],
+"Tall Chief|Washington":["washington/tall-chief-rv-camping-resort","29290 SE 8th St., Fall City, WA 98024"],
+"Friday Creek|Washington":["washington/friday-creek-campground","4474 Friday Creek Rd., Burlington, WA 98233"],
+"Arrowhead|Wisconsin":["wisconsin/arrowhead-rv-campground","W1530 Arrowhead Rd., Wisconsin Dells, WI 53965"],
+"Blackhawk|Wisconsin":["wisconsin/blackhawk-rv-campground","3407 E. Blackhawk Dr., Milton, WI 53563"],
+"Lakeland|Wisconsin":["wisconsin/lakeland-rv-campground","2803 East State Rd. 59, Milton, WI 53563"],
+"Fremont|Wisconsin":["wisconsin/fremont-rv-campground","E6506 State Rd. 110, Fremont, WI 54940"],
+"Lake of the Woods|Wisconsin":["wisconsin/lake-of-the-woods-campground","N9070 14th Ave., Wautoma, WI 54982"],
+"Neshonoc Lakeside|Wisconsin":["wisconsin/neshonoc-lakeside-camping-resort","N5334 Neshonoc Rd., West Salem, WI 54669"],
+"Plymouth Rock|Wisconsin":["wisconsin/plymouth-rock-camping-resort","N7271 Lando St., Plymouth, WI 53073"],
+"Tranquil Timbers|Wisconsin":["wisconsin/tranquil-timbers-camping-resort","3668 Grondin Rd., Sturgeon Bay, WI 54235"],
+"Yukon Trails|Wisconsin":["wisconsin/yukon-trails-rv-camping-resort","N2330 County Rd. HH, Lyndon Station, WI 53944"],
+"Cultus Lake|British Columbia (Canada)":["british-columbia-canada/cultus-lake-rv-resort","1855 Columbia Valley Hwy., Lindell Beach, BC V2R 0E1","fRpw",["Cultus Lake, ½ mile","Cultus Lake Golf Club, 5 miles","Bridal Falls, 20 miles","Harrison Lake and hot springs, 35 miles"]]
+};
+{
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const KINDS=['Camping Pass','Trails Collection','Other bookable'];
+const X=o=>(o+180)/360*1000,Y=a=>500-Math.log(Math.tan(Math.PI/4+a*Math.PI/360))*1000/(2*Math.PI);
+const CITIES='Seattle 47.61 -122.33|Portland 45.52 -122.68|Spokane 47.66 -117.43|San Francisco 37.77 -122.42|Sacramento 38.58 -121.49|Fresno 36.74 -119.79|Los Angeles 34.05 -118.24|San Diego 32.72 -117.16|Phoenix 33.45 -112.07|Tucson 32.22 -110.97|Flagstaff 35.2 -111.65|Las Vegas 36.17 -115.14|Reno 39.53 -119.81|Salt Lake City 40.76 -111.89|Denver 39.74 -104.99|Albuquerque 35.08 -106.65|Dallas 32.78 -96.8|Houston 29.76 -95.37|San Antonio 29.42 -98.49|Austin 30.27 -97.74|Little Rock 34.75 -92.29|Memphis 35.15 -90.05|Nashville 36.16 -86.78|Knoxville 35.96 -83.92|Birmingham 33.52 -86.8|Mobile 30.69 -88.04|Atlanta 33.75 -84.39|Jacksonville 30.33 -81.66|Orlando 28.54 -81.38|Tampa 27.95 -82.46|Miami 25.76 -80.19|Tallahassee 30.44 -84.28|Charlotte 35.23 -80.84|Raleigh 35.78 -78.64|Wilmington 34.23 -77.94|Charleston 32.78 -79.93|Columbia 34 -81.03|Richmond 37.54 -77.44|Norfolk 36.85 -76.29|Washington 38.91 -77.04|Baltimore 39.29 -76.61|Philadelphia 39.95 -75.17|Pittsburgh 40.44 -80|New York 40.71 -74.01|Albany 42.65 -73.76|Syracuse 43.05 -76.15|Boston 42.36 -71.06|Portland 43.66 -70.26|Providence 41.82 -71.41|Cleveland 41.5 -81.69|Columbus 39.96 -83|Cincinnati 39.1 -84.51|Louisville 38.25 -85.76|Indianapolis 39.77 -86.16|Chicago 41.88 -87.63|Detroit 42.33 -83.05|Milwaukee 43.04 -87.91|Madison 43.07 -89.4|Green Bay 44.51 -88.02|St. Louis 38.63 -90.2|Minneapolis 44.98 -93.27|Atlantic City 39.36 -74.42|Eugene 44.05 -123.09'.split('|').map(s=>{const m=s.match(/^(.*) (\S+) (\S+)$/);return{n:m[1],x:X(+m[3]),y:Y(+m[2])}});
+const P=[];TOWNS.forEach(([s,c,a,o,l])=>l.forEach(([n,k,z])=>P.push({id:P.length,i:INFO[n+'|'+s],s,c,a,o,n,k,z,x:X(o),y:Y(a)})));
+P.forEach(p=>p.h=p.i[0].replace('/','-'));
+const AM={L:'Lake or river frontage',p:'Swimming pool',i:'Indoor pool',s:'Hot tub or spa',W:'Splash pad',f:'Fishing',D:'Boat dock or ramp',r:'Boat rentals',h:'Hiking trails',b:'Bike trails',H:'Horse trails or riding',m:'Mini golf',g:'Golf',k:'Pickleball',t:'Tennis',B:'Basketball',v:'Volleyball',C:'Sports courts',S:'Shuffleboard',z:'Horseshoes',y:'Playground',G:'Game room',F:'Fitness center',e:'Food on site',o:'Store',l:'Laundry',c:'Cable TV',w:'WiFi',R:'RV storage',P:'Pets welcome',d:'Dog park'};
+const svg=$('s'),on=[true,true,true];let sel=null,shown=P,v={x:140,y:330,w:180},raf=0;
+const states=[...new Set(P.map(p=>p.s))];
+$('st').innerHTML+=states.sort((a,b)=>a.startsWith('Brit')-b.startsWith('Brit')||a.localeCompare(b)).map(s=>`<option>${esc(s)}</option>`).join('');
+
+const size=()=>[svg.clientWidth||1,svg.clientHeight||1];
+function paint(){
+  const[W,H]=size(),u=v.w/W;svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.w} ${v.w*H/W}`);
+  // dots and borders are re-measured on every zoom step so they keep one size on screen
+  $('land').setAttribute('stroke-width',1.2*u);$('pins').setAttribute('stroke-width',.5*u);for(const c of $('pins').children)c.setAttribute('r',2.5*u);
+  if(W/v.w>9){ // label the larger cities once zoomed in, skipping any that would collide
+    const used=[];$('names').innerHTML=CITIES.filter(c=>{const x=(c.x-v.x)/u,y=(c.y-v.y)/u;if(x<30||y<14||x>W-30||y>H-6||used.some(q=>Math.abs(q[0]-x)<95&&Math.abs(q[1]-y)<18))return;if(sel&&Math.abs((sel.x-c.x)/u)<110&&Math.abs((sel.y-c.y)/u)<16)return;return used.push([x,y])}).map(c=>`<text x="${c.x}" y="${c.y-8*u}" font-size="${13*u}">${c.n}</text>`).join('')
+  }else $('names').innerHTML='';
+  const h=$('here');h.hidden=!sel;if(sel){h.style.left=(sel.x-v.x)/u+'px';h.style.top=(sel.y-v.y)/u+4+'px'}
+}
+function clamp(n){n.w=Math.max(.6,Math.min(260,n.w));return n}
+function fly(n){clamp(n);cancelAnimationFrame(raf);const a={...v},t0=performance.now(),d=matchMedia('(prefers-reduced-motion:reduce)').matches?1:550;
+  const[W,H]=size(),r=H/W,c=q=>[q.x+q.w/2,q.y+q.w*r/2],A=c(a),B=c(n);
+  const step=t=>{let k=Math.min(1,Math.max(0,(t-t0)/d));k=k*k*(3-2*k);const w=a.w*Math.pow(n.w/a.w,k),f=Math.abs(n.w-a.w)<1e-6?k:(w-a.w)/(n.w-a.w);v={w,x:A[0]+(B[0]-A[0])*f-w/2,y:A[1]+(B[1]-A[1])*f-w*r/2};paint();if(k<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
+let due=null; // a fit asked for while the map was off screen, done when it is next shown
+function fit(l){if(!l.length)return;if(!svg.clientWidth){due=l;return}due=null;const xs=l.map(p=>p.x),ys=l.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),[W,H]=size();
+  const w=Math.max((x1-x0)*1.2,(y1-y0)*1.25*W/H,6);fly({w,x:(x0+x1-w)/2,y:(y0+y1-w*H/W)/2})}
+function zoom(f,cx,cy){cancelAnimationFrame(raf);const[W,H]=size(),r=H/W;cx??=v.x+v.w/2;cy??=v.y+v.w*r/2;const w=clamp({w:v.w*f}).w,k=w/v.w;v={w,x:cx-(cx-v.x)*k,y:cy-(cy-v.y)*k};paint()}
+
+function draw(){
+  const q=$('q').value.trim().toLowerCase(),s=$('st').value;
+  shown=P.filter(p=>on[p.k]&&(!s||p.s===s)&&(!q||(p.n+' '+p.c+' '+p.s).toLowerCase().includes(q)));
+  $('pins').innerHTML=[2,1,0].flatMap(k=>shown.filter(p=>p.k===k)).map(p=>`<circle class="p${p.k}" cx="${p.x.toFixed(4)}" cy="${p.y.toFixed(4)}"/>`).join('');
+  $('list').innerHTML=states.map(st=>{const l=shown.filter(p=>p.s===st).sort((a,b)=>a.n.localeCompare(b.n));return l.length?`<h3>${esc(st)} <small>${l.length}</small></h3>`+l.map(p=>`<button data-id="${p.id}" aria-current="${p===sel}"><i class="k${p.k}"></i><span><b>${esc(p.n)}</b><small>${esc(p.c)}</small></span></button>`).join(''):''}).join('')||'<p class="none">No campgrounds match. Try a different name, or switch a park type back on.</p>';
+  $('kinds').innerHTML=KINDS.map((n,k)=>`<button data-k="${k}" aria-pressed="${on[k]}"><i class="k${k}"></i>${n}</button>`).join('');
+  document.querySelectorAll('#land path').forEach(e=>e.classList.toggle('on',e.dataset.n===(s||sel?.s)));
+  $('hits').hidden=shown.length===P.length;$('hits').textContent=shown.length?`${shown.length} of ${P.length} campgrounds`:'No campgrounds match';
+  paint();
+}
+let back=0; // where the list was scrolled to before an info page opened
+function shut(){if(!document.body.classList.contains('info'))return;document.body.classList.remove('info');sel=null;$('card').hidden=true;draw();$('side').scrollTop=back;fit(shown)}
+self.camps={open(h){const p=P.find(p=>p.h===h);if(p)pick(p);return!!p},shut,show(){if(due)fit(due)}};
+function pick(p,move=true){
+  sel=p;const[path,addr,am,near,age]=p.i.length===3?[p.i[0],p.i[1],'',null,p.i[2]]:p.i,place=`${p.c}, ${p.s}`;
+  const what=encodeURIComponent(addr||p.n+', '+place),also=P.filter(o=>o!==p&&o.s===p.s&&o.c===p.c),site='https://thousandtrails.com/'+path+'/';
+  $('here').firstElementChild.textContent=p.n;$('card').hidden=false;
+  $('card').innerHTML=`<h2 tabindex="-1">${esc(p.n)}</h2><p>${esc(addr||place)}</p><p><small>${KINDS[p.k]}${p.z?', '+esc(p.z)+' zone':''}</small></p>
+<div class="go"><a href="https://www.google.com/maps/dir/?api=1&destination=${what}" target="_blank" rel="noopener">Directions</a><a href="https://www.google.com/maps/search/?api=1&query=${what}" target="_blank" rel="noopener">Google Maps</a><a href="https://maps.apple.com/?q=${what}" target="_blank" rel="noopener">Apple Maps</a></div>
+${age?'<p class="note"><b>Listed as a 55+ park.</b> Call before you book if you’re bringing kids.</p>':''}
+${addr?'':'<p class="note">Thousand Trails’ directory doesn’t list a street address for this one. Get it from the official page before you drive.</p>'}
+<h3>Amenities</h3>${am?`<ul class="am">${Object.keys(AM).filter(c=>c==='P'||am.includes(c)).map(c=>`<li>${AM[c]}</li>`).join('')}</ul>`:'<p>See the official page for this park’s amenities.</p>'}
+${near?`<h3>Nearby</h3><ul class="by">${near.map(x=>{const[a,b]=x.split(/, (?=[^,]*$)/);return`<li><span>${esc(a)}</span><small>${esc(b||'')}</small></li>`}).join('')}</ul>`:''}
+<h3>Rates, dates and booking</h3><p>The official page has photos, season dates, site types and the park’s phone number.</p><div class="go"><a href="${site}" target="_blank" rel="noopener">Open official page</a></div>
+${also.length?`<h3>Also in ${esc(p.c)}</h3><div class="near">${also.map(o=>`<button data-id="${o.id}">${esc(o.n)}</button>`).join('')}</div>`:''}
+<p class="src"><small>The map pin marks the town, not the entrance. ${addr?'Address from Thousand Trails’ 2025 directory.':''} ${am?'Amenities and nearby places from its 2023 directory, so some may have changed.':''}</small></p>`;
+  if(!document.body.classList.contains('info'))back=$('side').scrollTop;document.body.classList.add('info');
+  draw();$('side').scrollTo({top:0});
+  if(move){const[W,H]=size(),w=Math.max(13,13*W/600);fly({w,x:p.x-w/2,y:p.y-w*H/W*.6})}else paint();
+}
+$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.id)location.hash=P[b.dataset.id].h;else if(b.dataset.k){on[b.dataset.k]=!on[b.dataset.k];draw();paint()}});
+$('q').addEventListener('input',()=>{draw();if($('q').value.trim())fit(shown);$('side').scrollTop=0});
+$('st').addEventListener('change',()=>{sel=null;$('card').hidden=true;draw();fit(shown);$('side').scrollTop=0});
+$('in').onclick=()=>zoom(.6);$('out').onclick=()=>zoom(1/.6);
+$('all').onclick=()=>{if(sel){location.hash='campgrounds';return}sel=null;$('card').hidden=true;$('q').value='';$('st').value='';draw();fit(P)};
+svg.addEventListener('wheel',e=>{e.preventDefault();const b=svg.getBoundingClientRect(),u=v.w/b.width;zoom(Math.exp(e.deltaY*.0015),v.x+(e.clientX-b.left)*u,v.y+(e.clientY-b.top)*u)},{passive:false});
+const fingers=new Map;let moved=0;
+svg.addEventListener('pointerdown',e=>{cancelAnimationFrame(raf);svg.setPointerCapture(e.pointerId);if(!fingers.size)moved=0;fingers.set(e.pointerId,[e.clientX,e.clientY])});
+svg.addEventListener('pointermove',e=>{const a=fingers.get(e.pointerId);if(!a)return;const b=svg.getBoundingClientRect(),u=v.w/b.width,n=[e.clientX,e.clientY];
+  if(fingers.size===2){const o=[...fingers].find(f=>f[0]!==e.pointerId)[1],d0=Math.hypot(a[0]-o[0],a[1]-o[1]),d1=Math.hypot(n[0]-o[0],n[1]-o[1]);moved=99;if(d1>10)zoom(d0/d1,v.x+(o[0]-b.left)*u,v.y+(o[1]-b.top)*u)}
+  else{moved+=Math.hypot(n[0]-a[0],n[1]-a[1]);if(moved>6){v.x-=(n[0]-a[0])*u;v.y-=(n[1]-a[1])*u;paint()}}
+  fingers.set(e.pointerId,n)});
+svg.addEventListener('pointercancel',e=>fingers.delete(e.pointerId));
+svg.addEventListener('pointerup',e=>{if(!fingers.delete(e.pointerId)||moved>6)return;const b=svg.getBoundingClientRect(),u=v.w/b.width,x=v.x+(e.clientX-b.left)*u,y=v.y+(e.clientY-b.top)*u;
+  let best,d=26*u;for(const p of shown){const q=Math.hypot(p.x-x,p.y-y);if(q<d){d=q;best=p}}if(best)location.hash=best.h});
+const ro=new ResizeObserver(()=>paint());ro.observe(svg);
+draw();fit(P);
+
+// State outlines: states-10m.json, from us-atlas 3.0.1 (Census Bureau shapes), decoded here into SVG paths
+fetch('states-10m.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(t=>{
+  const{scale:[sx,sy],translate:[tx,ty]}=t.transform,arcs=t.arcs.map(a=>{let x=0,y=0;return a.map(p=>[X((x+=p[0])*sx+tx),Y((y+=p[1])*sy+ty)])});
+  const ring=r=>'M'+r.flatMap((i,k)=>{const a=i<0?[...arcs[~i]].reverse():arcs[i];return k?a.slice(1):a}).map(p=>p[0].toFixed(3)+' '+p[1].toFixed(3)).join('L')+'Z';
+  $('land').innerHTML=t.objects.states.geometries.filter(g=>!['02','15','60','66','69','72','78'].includes(g.id)).map(g=>`<path data-n="${esc(g.properties.name)}" d="${(g.type==='Polygon'?[g.arcs]:g.arcs).flat().map(ring).join('')}"/>`).join('');
+  draw();
+}).catch(()=>{$('fail').hidden=false});
+}
+
+{ // Dufur School calendar, 2026-27
+const $=i=>document.getElementById(i),FIRST='2026-09-08',LAST='2027-06-10';
+const OFF=[['2026-09-07','2026-09-07','Labor Day'],['2026-09-18','2026-09-18','No school'],['2026-10-02','2026-10-02','Staff development'],['2026-10-12','2026-10-12','Columbus Day'],['2026-10-30','2026-10-30','Conference exchange day'],['2026-11-06','2026-11-06','Staff in-service'],['2026-11-11','2026-11-11','Veterans Day'],['2026-11-23','2026-11-27','Thanksgiving break'],['2026-12-11','2026-12-11','Staff development'],['2026-12-21','2027-01-01','Winter break'],['2027-01-18','2027-01-18','Martin Luther King Jr. Day'],['2027-01-29','2027-01-29','Staff in-service'],['2027-02-15','2027-02-15','Presidents’ Day'],['2027-02-26','2027-02-26','Staff development'],['2027-03-12','2027-03-12','Staff development'],['2027-03-22','2027-03-26','Spring break'],['2027-04-12','2027-04-12','Staff in-service'],['2027-04-30','2027-04-30','No school'],['2027-05-14','2027-05-14','Staff development'],['2027-05-28','2027-05-31','Memorial Day weekend']];
+const ALSO=[['2026-09-08','First day of school'],['2026-11-05','Quarter 1 ends'],['2026-11-10','Parent/teacher conferences, 4–8 pm'],['2026-11-12','Parent/teacher conferences, 4–8 pm'],['2026-12-18','Early release, 1 pm'],['2027-01-28','Semester 1 ends'],['2027-04-09','Quarter 3 ends'],['2027-06-05','High school graduation, 11 am'],['2027-06-10','Last day, early release at 1 pm']];
+const HALF=['2026-12-18',LAST],D=t=>{const[y,m,d]=t.split('-');return new Date(y,m-1,d)},K=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,add=(t,n)=>{const d=D(t);d.setDate(d.getDate()+n);return K(d)};
+const wk=t=>[0,6].includes(D(t).getDay()),why=t=>OFF.find(o=>o[0]<=t&&t<=o[1]),school=t=>t>=FIRST&&t<=LAST&&!wk(t)&&!why(t);
+const f=(t,o)=>D(t).toLocaleDateString('en-US',o),long=t=>f(t,{weekday:'long',month:'long',day:'numeric'}),short=t=>f(t,{weekday:'short',month:'short',day:'numeric'});
+const stretch=o=>{let a=o[0],b=o[1];while(!school(add(a,-1))&&a>FIRST)a=add(a,-1);while(!school(add(b,1))&&b<LAST)b=add(b,1);return Math.round((D(b)-D(a))/864e5)+1};
+let from='campgrounds',chosen=null; // month shown: 0 is September, 9 is June, or 'all'
+function render(){
+  const t=K(new Date),w=why(t);let n=t;while(n<=LAST&&!school(n))n=add(n,1);
+  const after=add(t,1);let m=after;while(m<=LAST&&!school(m))m=add(m,1);
+  // a weekend touching a break belongs to that break
+  let br=w;if(!br&&wk(t))br=why(add(t,D(t).getDay()===6?2:1))||why(add(t,D(t).getDay()===6?-1:-2));
+  $('now').textContent=t>LAST?'School is out for the summer':t<FIRST?'School hasn’t started yet':school(t)?(HALF.includes(t)?'School today, out at 1 pm':'School today'):br?(br[2]==='No school'?'No school today':`No school: ${br[2]}`):'No school: weekend';
+  $('then').textContent=t>LAST?'The 2026–27 school year ended June 10, 2027.':school(t)?(m<=LAST?`Next school day is ${long(m)}.`:'This is the last day of the year.'):`${t<FIRST?'School starts':'Back to school'} ${long(n)}.`;
+  $('next').innerHTML=OFF.filter(o=>o[0]>t&&o!==br).slice(0,3).map(o=>`<li><b>${o[2]}</b><small>${short(o[0])}${o[1]>o[0]?' to '+short(o[1]):''}</small><span>${(k=>k>1?k+' days off in a row':'1 day off')(stretch(o))}</span></li>`).join('');
+  const all=[8,9,10,11,12,13,14,15,16,17].map(i=>{
+    const a=new Date(2026,i,1),y=a.getFullYear(),mo=a.getMonth(),N=new Date(y,mo+1,0).getDate(),days=Array.from({length:N},(_,d)=>K(new Date(y,mo,d+1))),lo=days[0],hi=days[N-1];
+    const notes=[...OFF.filter(o=>o[0]<=hi&&o[1]>=lo).map(o=>{const p=+(o[0]<lo?lo:o[0]).slice(8),q=+(o[1]>hi?hi:o[1]).slice(8);return[p,p===q?p:p+'–'+q,o[2],1]}),...ALSO.filter(x=>x[0]>=lo&&x[0]<=hi).map(x=>[+x[0].slice(8),+x[0].slice(8),x[1],0])].sort((p,q)=>p[0]-q[0]);
+    return`<section><h3>${a.toLocaleDateString('en-US',{month:'long',year:'numeric'})} <small>${days.filter(school).length} school days</small></h3><div class="days">${['S','M','T','W','T','F','S'].map(x=>`<small>${x}</small>`).join('')}${'<span></span>'.repeat(a.getDay())}${days.map(d=>{const c=HALF.includes(d)?'half':school(d)?'in':why(d)&&!wk(d)?'off':'';return`<div class="${c}${d===t?' now':''}" aria-label="${long(d)}, ${c==='half'?'early release':c==='in'?'school':'no school'}">${+d.slice(8)}</div>`}).join('')}</div><ul>${notes.map(x=>`<li><b>${x[1]}</b><span>${x[2]}${x[3]&&x[2]!=='No school'?', no school':''}</span></li>`).join('')}</ul></section>`});
+  const now=new Date,cur=Math.max(0,Math.min(9,(now.getFullYear()-2026)*12+now.getMonth()-8));
+  if(chosen===null)chosen=cur;
+  $('mon').innerHTML=all.map((_,i)=>`<option value="${i}">${new Date(2026,8+i,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}</option>`).join('')+'<option value="all">Whole year</option>';
+  $('mon').value=chosen;$('months').classList.toggle('one',chosen!=='all');
+  $('months').innerHTML=chosen==='all'?all.join(''):all[chosen];
+  $('prev').disabled=chosen==='all'||chosen===0;$('nxt').disabled=chosen==='all'||chosen===9;
+}
+function tab(){
+  const h=location.hash.slice(1),c=h==='school';document.body.classList.toggle('cal',c);
+  document.querySelectorAll('nav a').forEach(a=>a.removeAttribute('aria-current'));const mark=t=>document.querySelector(`nav a[href="#${t}"]`).setAttribute('aria-current','page');
+  if(c){mark(h);return render()}
+  // a park keeps the screen it was opened from, so Back returns there
+  const park=camps.open(h);if(!park)from=h==='list'?h:'campgrounds';
+  mark(from);$('bk').href='#'+from;$('bkt').textContent=from==='list'?'List':'Map';
+  if(park)return;
+  document.body.classList.toggle('list',from==='list');camps.shut();camps.show();
+}
+$('mon').addEventListener('change',e=>{chosen=e.target.value==='all'?'all':+e.target.value;render()});
+$('prev').onclick=()=>{chosen--;render()};$('nxt').onclick=()=>{chosen++;render()};
+addEventListener('hashchange',tab);tab();
+}
+</script></body></html>

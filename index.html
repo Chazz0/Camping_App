@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><title>Thousand Trails campground finder</title>
 <meta name="description" content="A full-screen tappable map of 229 Thousand Trails campgrounds across the United States and British Columbia, with the list by state on its own tab. Search or filter by state and park type, tap a campground, and an info page opens with its address, Apple Maps and Waze links, official page, amenities and nearby places, with the map zoomed to its town. Green trail-sign look with orange, blue and purple pins. A third tab shows the Dufur School calendar for 2026-27, with school days and days off for the month chosen from a drop-down. Also a campsite locator or RV park map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- opened from a home screen icon it runs as its own app, where Safari's seven-day storage cleanup doesn't delete notes -->
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Campgrounds">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111a15);--ink:light-dark(#16241b,#eaf2ea);--soft:light-dark(#55645a,#a9b8ad);--line:light-dark(#d9e0d8,#2b3a30);--sign:light-dark(#0f4d33,#0c3323);--land:light-dark(#e3ecd6,#24382b);--edge:light-dark(#fff,#111a15);--sea:light-dark(#a9d3e2,#0e2630);--hot:light-dark(#c7dcae,#365440);--g0:light-dark(#d14a0b,#ff8a4c);--g1:light-dark(#175fb0,#6cb3ff);--g2:light-dark(#7a3c9c,#d29bf0)}
@@ -9,7 +11,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--g0);outline-offset:2px}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -71,6 +73,7 @@ body.cal .find,body.cal #map,body.cal #side,body:not(.cal) #school{display:none}
 .go a:first-child{background:var(--sign);border-color:var(--sign);color:#fff}
 .near{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 small{font-size:14px;color:var(--soft)}
+#memo{display:block;width:100%;min-height:96px;field-sizing:content;resize:vertical;padding:10px 12px;margin-bottom:6px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .kinds{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 4px}
 .kinds button{min-height:44px;padding:0 12px;border-radius:22px;border:1.5px solid var(--line);background:none;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer}
 .kinds button[aria-pressed=false]{color:var(--soft);text-decoration:line-through}.kinds button[aria-pressed=false] i{opacity:.25}
@@ -597,6 +600,13 @@ function draw(){
 let back=0; // where the list was scrolled to before an info page opened
 function shut(){if(!document.body.classList.contains('info'))return;document.body.classList.remove('info');sel=null;$('card').hidden=true;draw();$('side').scrollTop=back;fit(shown)}
 self.camps={open(h){const p=P.find(p=>p.h===h);if(p)pick(p);return!!p},shut,show(){if(due)fit(due)}};
+// notes stay in this browser's own storage, one entry per park, and are never sent anywhere
+function memo(p){
+  const key='camp-note:'+p.h,box=$('memo'),say=t=>{if($('kept').textContent!==t)$('kept').textContent=t},no='Notes can’t be saved in this browser. Copy anything you want to keep.';
+  say('Saves as you type, on this device only.');
+  try{box.value=localStorage.getItem(key)||''}catch{say(no)}
+  box.oninput=()=>{try{if(box.value.trim())localStorage.setItem(key,box.value);else localStorage.removeItem(key);say('Saved on this device.')}catch{say(no)}};
+}
 function pick(p,move=true){
   sel=p;const[path,addr,am,near,age]=p.i.length===3?[p.i[0],p.i[1],'',null,p.i[2]]:p.i,place=`${p.c}, ${p.s}`;
   const what=encodeURIComponent(addr||p.n+', '+place),also=P.filter(o=>o!==p&&o.s===p.s&&o.c===p.c),site='https://thousandtrails.com/'+path+'/';
@@ -605,11 +615,13 @@ function pick(p,move=true){
 <div class="go"><a href="https://maps.apple.com/?q=${what}" target="_blank" rel="noopener">Apple Maps</a><a href="https://waze.com/ul?q=${what}" target="_blank" rel="noopener">Waze</a></div>
 ${age?'<p class="note"><b>Listed as a 55+ park.</b> Call before you book if you’re bringing kids.</p>':''}
 ${addr?'':'<p class="note">Thousand Trails’ directory doesn’t list a street address for this one. Get it from the official page before you drive.</p>'}
+<h3><label for="memo">My notes</label></h3><textarea id="memo" placeholder="Site numbers, what you liked, things to remember"></textarea><p><small id="kept" role="status"></small></p>
 <h3>Amenities</h3>${am?`<ul class="am">${Object.keys(AM).filter(c=>c==='P'||am.includes(c)).map(c=>`<li>${AM[c]}</li>`).join('')}</ul>`:'<p>See the official page for this park’s amenities.</p>'}
 ${near?`<h3>Nearby</h3><ul class="by">${near.map(x=>{const[a,b]=x.split(/, (?=[^,]*$)/);return`<li><span>${esc(a)}</span><small>${esc(b||'')}</small></li>`}).join('')}</ul>`:''}
 <div class="go"><a href="${site}" target="_blank" rel="noopener">Open official page</a></div>
 ${also.length?`<h3>Also in ${esc(p.c)}</h3><div class="near">${also.map(o=>`<button data-id="${o.id}">${esc(o.n)}</button>`).join('')}</div>`:''}
 <p class="src"><small>The map pin marks the town, not the entrance. ${addr?'Address from Thousand Trails’ 2025 directory.':''} ${am?'Amenities and nearby places from its 2023 directory, so some may have changed.':''}</small></p>`;
+  memo(p);
   if(!document.body.classList.contains('info'))back=$('side').scrollTop;document.body.classList.add('info');
   draw();$('side').scrollTop=$('view').scrollTop=0;
   if(move){const[W,H]=size(),w=Math.max(13,13*W/600);fly({w,x:p.x-w/2,y:p.y-w*H/W*.6})}else paint();

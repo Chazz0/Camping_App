@@ -607,7 +607,7 @@ ${age?'<p class="note"><b>Listed as a 55+ park.</b> Call before you book if you�
 ${addr?'':'<p class="note">Thousand Trails’ directory doesn’t list a street address for this one. Get it from the official page before you drive.</p>'}
 <h3>Amenities</h3>${am?`<ul class="am">${Object.keys(AM).filter(c=>c==='P'||am.includes(c)).map(c=>`<li>${AM[c]}</li>`).join('')}</ul>`:'<p>See the official page for this park’s amenities.</p>'}
 ${near?`<h3>Nearby</h3><ul class="by">${near.map(x=>{const[a,b]=x.split(/, (?=[^,]*$)/);return`<li><span>${esc(a)}</span><small>${esc(b||'')}</small></li>`}).join('')}</ul>`:''}
-<h3>Rates, dates and booking</h3><p>The official page has photos, season dates, site types and the park’s phone number.</p><div class="go"><a href="${site}" target="_blank" rel="noopener">Open official page</a></div>
+<div class="go"><a href="${site}" target="_blank" rel="noopener">Open official page</a></div>
 ${also.length?`<h3>Also in ${esc(p.c)}</h3><div class="near">${also.map(o=>`<button data-id="${o.id}">${esc(o.n)}</button>`).join('')}</div>`:''}
 <p class="src"><small>The map pin marks the town, not the entrance. ${addr?'Address from Thousand Trails’ 2025 directory.':''} ${am?'Amenities and nearby places from its 2023 directory, so some may have changed.':''}</small></p>`;
   if(!document.body.classList.contains('info'))back=$('side').scrollTop;document.body.classList.add('info');

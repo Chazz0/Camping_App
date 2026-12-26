@@ -47,11 +47,10 @@ body.info:not(.cal) #bk{display:flex}body.info:not(.cal) h1,body.info .find,body
 /* one screen at a time: map, list or school; an info page shows its park on the map as well */
 #map,#side,#school{grid-area:2/1}
 #view{display:contents}
-/* phones and upright tablets: the map sits above the details and the two scroll as one page */
-@media(max-width:679.9px),(orientation:portrait){body.info:not(.cal) #view{display:block;grid-area:2/1;overflow-y:auto;overscroll-behavior:contain}body.info #map{height:36%}body.info #map svg{touch-action:pan-y}body.info #side{overflow:visible}}
-@media(min-width:680px) and (orientation:landscape){body.info:not(.cal){grid-template-columns:minmax(320px,440px) minmax(0,1fr)}body.info #map{grid-column:2}}
+/* the map sits above the details and the two scroll as one page, on every screen */
+body.info:not(.cal) #view{display:block;grid-area:2/1;overflow-y:auto;overscroll-behavior:contain}body.info #map{height:max(36%,180px)}body.info #map svg{touch-action:pan-y}body.info #side{overflow:visible}
 body:not(.info):not(.list) #side,body.list:not(.info) #map,body.info #hits{display:none}
-body.list:not(.info) #side>*{max-width:760px;margin-inline:auto}
+body.list:not(.info) #side>*,body.info #card{max-width:760px;margin-inline:auto}
 body.info #card{border:0}
 body.cal .find,body.cal #map,body.cal #side,body:not(.cal) #school{display:none}
 </style>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Thousand Trails campground finder</title>
-<meta name="description" content="A full-screen tappable map of 229 Thousand Trails campgrounds across the United States and British Columbia, with the list by state on its own tab. Search or filter by state and park type, tap a campground, and an info page opens with its address, directions, official page, amenities and nearby places, with the map zoomed to its town. Green trail-sign look with orange, blue and purple pins. A third tab shows the Dufur School calendar for 2026-27, with school days and days off for the month chosen from a drop-down. Also a campsite locator or RV park map.">
+<meta name="description" content="A full-screen tappable map of 229 Thousand Trails campgrounds across the United States and British Columbia, with the list by state on its own tab. Search or filter by state and park type, tap a campground, and an info page opens with its address, Apple Maps and Waze links, official page, amenities and nearby places, with the map zoomed to its town. Green trail-sign look with orange, blue and purple pins. A third tab shows the Dufur School calendar for 2026-27, with school days and days off for the month chosen from a drop-down. Also a campsite locator or RV park map.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -602,7 +602,7 @@ function pick(p,move=true){
   const what=encodeURIComponent(addr||p.n+', '+place),also=P.filter(o=>o!==p&&o.s===p.s&&o.c===p.c),site='https://thousandtrails.com/'+path+'/';
   $('here').firstElementChild.textContent=p.n;$('card').hidden=false;
   $('card').innerHTML=`<h2 tabindex="-1">${esc(p.n)}</h2><p>${esc(addr||place)}</p><p><small>${KINDS[p.k]}${p.z?', '+esc(p.z)+' zone':''}</small></p>
-<div class="go"><a href="https://www.google.com/maps/dir/?api=1&destination=${what}" target="_blank" rel="noopener">Directions</a><a href="https://www.google.com/maps/search/?api=1&query=${what}" target="_blank" rel="noopener">Google Maps</a><a href="https://maps.apple.com/?q=${what}" target="_blank" rel="noopener">Apple Maps</a></div>
+<div class="go"><a href="https://maps.apple.com/?q=${what}" target="_blank" rel="noopener">Apple Maps</a><a href="https://waze.com/ul?q=${what}" target="_blank" rel="noopener">Waze</a></div>
 ${age?'<p class="note"><b>Listed as a 55+ park.</b> Call before you book if you’re bringing kids.</p>':''}
 ${addr?'':'<p class="note">Thousand Trails’ directory doesn’t list a street address for this one. Get it from the official page before you drive.</p>'}
 <h3>Amenities</h3>${am?`<ul class="am">${Object.keys(AM).filter(c=>c==='P'||am.includes(c)).map(c=>`<li>${AM[c]}</li>`).join('')}</ul>`:'<p>See the official page for this park’s amenities.</p>'}

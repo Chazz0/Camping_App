@@ -41,7 +41,7 @@ nav{grid-row:3;grid-column:1/-1;background:var(--sign);display:flex;justify-cont
 nav a{flex:1 1 auto;white-space:nowrap;max-width:320px;justify-content:center;min-height:44px;padding:0 6px;text-align:center;border-radius:8px;display:flex;align-items:center;font-weight:600;color:#fff;text-decoration:none;border:1.5px solid #ffffff66}
 nav a[aria-current=page]{background:#fff;color:#0f4d33;border-color:#fff}
 #bk{display:none;color:#fff;text-decoration:none;font-weight:600;font-size:18px;min-height:44px;align-items:center;gap:8px}#bk b{font-weight:600}#bk span{font-size:28px;line-height:1;margin-top:-4px}
-body.info:not(.cal) #bk{display:flex}body.info:not(.cal) h1,body.info .find,body.info #kinds,body.info #list{display:none}
+body.info:not(.cal) #bk{display:flex}body.info:not(.cal) h1,body.info .find,body.info #kinds,body.info #list,body.info #favs,body.favs .find,body.favs #kinds,body.favs #list,body:not(.favs) #favs{display:none}
 #card h2:focus{outline:0}#card h3{font-size:18px;font-weight:800;margin:22px 0 8px}
 #card ul{list-style:none;margin:0;padding:0}.am{display:flex;flex-wrap:wrap;gap:8px}.am li{background:var(--land);border-radius:8px;padding:6px 12px;font-size:15px}
 .by li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line)}.by small{text-align:end}
@@ -80,14 +80,17 @@ small{font-size:14px;color:var(--soft)}
 i.k0,i.k1,i.k2{width:12px;height:12px;border-radius:50%;flex:none;background:var(--g0)}i.k1{background:var(--g1)}i.k2{background:var(--g2)}
 #list h3{position:sticky;top:0;z-index:1;margin:0;padding:10px 16px 6px;background:var(--bg);font-size:17px;font-weight:800;display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
 #list h3 small{font-weight:400}
-#list button{width:100%;min-height:52px;padding:8px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;display:grid;grid-template-columns:12px minmax(0,1fr);gap:12px;align-items:center;cursor:pointer}
-#list button:hover{background:var(--land)}#list button[aria-current=true]{background:var(--hot)}
-#list b{display:block;font-weight:600}
+#list button,#favs button{width:100%;min-height:52px;padding:8px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;display:grid;grid-template-columns:12px minmax(0,1fr);gap:12px;align-items:center;cursor:pointer}
+#list button:hover,#favs button:hover{background:var(--land)}#list button[aria-current=true]{background:var(--hot)}
+#list b,#favs b{display:block;font-weight:600}
 .none{padding:24px 16px}
+#favs h2{font-size:24px;line-height:1.1;font-weight:800;margin:0;padding:18px 16px 12px;border-bottom:1px solid var(--line)}#favs p{margin:0}
+#fav[aria-pressed=true]{background:light-dark(#fff0c9,#4a3a10);border-color:light-dark(#d9a514,#b98d1a)}#fav i{font-style:normal;margin-right:6px}
+@media(max-width:359px){nav{gap:5px;padding-inline:8px}nav a{font-size:14px;padding:0 4px}}
 @media(min-width:680px){header{grid-template-columns:auto minmax(0,440px);justify-content:space-between;align-items:center}h1{font-size:26px}}
 </style>
 <section id="side" aria-label="Campgrounds"><div id="card" hidden></div>
-<div class="kinds" id="kinds"></div><div id="list"></div></section></div>
+<div class="kinds" id="kinds"></div><div id="list"></div><div id="favs"></div></section></div>
 <style>
 #school{overflow-y:auto;padding:20px 16px 32px}
 #school>*{max-width:1100px;margin-inline:auto}
@@ -119,7 +122,7 @@ i.k0,i.k1,i.k2{width:12px;height:12px;border-radius:50%;flex:none;background:var
 <div class="pick"><button id="prev" aria-label="Previous month">‹</button><select id="mon" aria-label="Choose a month"></select><button id="nxt" aria-label="Next month">›</button></div>
 <div id="months" class="months" aria-live="polite"></div>
 <footer>From the <a href="https://aptg.co/3VgBg2" target="_blank" rel="noopener">2026–27 calendar</a> Dufur School District revised June 2, 2026: 161 school days, September 8 to June 10. Snow days and later changes aren’t shown. School office: 541-298-5141.</footer></section>
-<nav aria-label="Tabs"><a href="#campgrounds" aria-current="page">Map</a><a href="#list">List</a><a href="#school">Dufur School</a></nav>
+<nav aria-label="Tabs"><a href="#campgrounds" aria-current="page">Map</a><a href="#list">List</a><a href="#favorites">Favorites</a><a href="#school">Dufur School</a></nav>
 <script>
 // [state, town, latitude, longitude, [[campground, type, pass zone]]]
 const TOWNS=
@@ -587,6 +590,20 @@ function fit(l){if(!l.length)return;if(!svg.clientWidth){due=l;return}due=null;c
   const w=Math.max((x1-x0)*1.2,(y1-y0)*1.25*W/H,6);fly({w,x:(x0+x1-w)/2,y:(y0+y1-w*H/W)/2})}
 function zoom(f,cx,cy){cancelAnimationFrame(raf);const[W,H]=size(),r=H/W;cx??=v.x+v.w/2;cy??=v.y+v.w*r/2;const w=clamp({w:v.w*f}).w,k=w/v.w;v={w,x:cx-(cx-v.x)*k,y:cy-(cy-v.y)*k};paint()}
 
+// favorites stay in this browser's own storage as a list of parks, like the notes
+let unsaved=null; // used only when the browser refuses storage
+function favs(){if(unsaved)return unsaved;try{const l=JSON.parse(localStorage.getItem('camp-favorites'));return Array.isArray(l)?l:[]}catch{return[]}}
+function star(h){
+  const l=favs(),n=l.includes(h)?l.filter(x=>x!==h):[...l,h];
+  try{localStorage.setItem('camp-favorites',JSON.stringify(n));unsaved=null}catch{unsaved=n;$('nofav').hidden=!n.includes(h)}
+  drawFavs();
+}
+function drawFavs(){
+  const f=favs(),l=P.filter(p=>f.includes(p.h)).sort((a,b)=>a.n.localeCompare(b.n));
+  $('favs').innerHTML='<h2>Favorites</h2>'+(l.map(p=>`<button data-id="${p.id}"><i class="k${p.k}"></i><span><b>${esc(p.n)}</b><small>${esc(p.c)}, ${esc(p.s)}</small></span></button>`).join('')||'<p class="none">No favorites yet. Open a campground and tap ☆ Favorite to add it here.</p>');
+  const b=$('fav');if(b){const y=f.includes(b.dataset.fav);b.setAttribute('aria-pressed',y);b.innerHTML=`<i aria-hidden="true">${y?'★':'☆'}</i>Favorite`}
+}
+
 function draw(){
   const q=$('q').value.trim().toLowerCase(),s=$('st').value;
   shown=P.filter(p=>on[p.k]&&(!s||p.s===s)&&(!q||(p.n+' '+p.c+' '+p.s).toLowerCase().includes(q)));
@@ -595,7 +612,7 @@ function draw(){
   $('kinds').innerHTML=KINDS.map((n,k)=>`<button data-k="${k}" aria-pressed="${on[k]}"><i class="k${k}"></i>${n}</button>`).join('');
   document.querySelectorAll('#land path').forEach(e=>e.classList.toggle('on',e.dataset.n===(s||sel?.s)));
   $('hits').hidden=shown.length===P.length;$('hits').textContent=shown.length?`${shown.length} of ${P.length} campgrounds`:'No campgrounds match';
-  paint();
+  drawFavs();paint();
 }
 let back=0; // where the list was scrolled to before an info page opened
 function shut(){if(!document.body.classList.contains('info'))return;document.body.classList.remove('info');sel=null;$('card').hidden=true;draw();$('side').scrollTop=back;fit(shown)}
@@ -612,7 +629,7 @@ function pick(p,move=true){
   const what=encodeURIComponent(addr||p.n+', '+place),also=P.filter(o=>o!==p&&o.s===p.s&&o.c===p.c),site='https://thousandtrails.com/'+path+'/';
   $('here').firstElementChild.textContent=p.n;$('card').hidden=false;
   $('card').innerHTML=`<h2 tabindex="-1">${esc(p.n)}</h2><p>${esc(addr||place)}</p><p><small>${KINDS[p.k]}${p.z?', '+esc(p.z)+' zone':''}</small></p>
-<div class="go"><a href="https://maps.apple.com/?q=${what}" target="_blank" rel="noopener">Apple Maps</a><a href="https://waze.com/ul?q=${what}" target="_blank" rel="noopener">Waze</a></div>
+<div class="go"><a href="https://maps.apple.com/?q=${what}" target="_blank" rel="noopener">Apple Maps</a><a href="https://waze.com/ul?q=${what}" target="_blank" rel="noopener">Waze</a><button id="fav" data-fav="${p.h}" aria-pressed="false"></button></div><p class="note" id="nofav" role="status" hidden>Favorites can’t be saved in this browser. This one will be gone when you close the app.</p>
 ${age?'<p class="note"><b>Listed as a 55+ park.</b> Call before you book if you’re bringing kids.</p>':''}
 ${addr?'':'<p class="note">Thousand Trails’ directory doesn’t list a street address for this one. Get it from the official page before you drive.</p>'}
 <h3><label for="memo">My notes</label></h3><textarea id="memo" placeholder="Site numbers, what you liked, things to remember"></textarea><p><small id="kept" role="status"></small></p>
@@ -626,7 +643,7 @@ ${also.length?`<h3>Also in ${esc(p.c)}</h3><div class="near">${also.map(o=>`<but
   draw();$('side').scrollTop=$('view').scrollTop=0;
   if(move){const[W,H]=size(),w=Math.max(13,13*W/600);fly({w,x:p.x-w/2,y:p.y-w*H/W*.6})}else paint();
 }
-$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.id)location.hash=P[b.dataset.id].h;else if(b.dataset.k){on[b.dataset.k]=!on[b.dataset.k];draw();paint()}});
+$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.fav)star(b.dataset.fav);else if(b.dataset.id)location.hash=P[b.dataset.id].h;else if(b.dataset.k){on[b.dataset.k]=!on[b.dataset.k];draw();paint()}});
 $('q').addEventListener('input',()=>{draw();if($('q').value.trim())fit(shown);$('side').scrollTop=0});
 $('st').addEventListener('change',()=>{sel=null;$('card').hidden=true;draw();fit(shown);$('side').scrollTop=0});
 $('in').onclick=()=>zoom(.6);$('out').onclick=()=>zoom(1/.6);
@@ -688,10 +705,10 @@ function tab(){
   document.querySelectorAll('nav a').forEach(a=>a.removeAttribute('aria-current'));const mark=t=>document.querySelector(`nav a[href="#${t}"]`).setAttribute('aria-current','page');
   if(c){mark(h);return render()}
   // a park keeps the screen it was opened from, so Back returns there
-  const park=camps.open(h);if(!park)from=h==='list'?h:'campgrounds';
-  mark(from);$('bk').href='#'+from;$('bkt').textContent=from==='list'?'List':'Map';
+  const park=camps.open(h);const was=from;if(!park)from=h==='list'||h==='favorites'?h:'campgrounds';
+  mark(from);$('bk').href='#'+from;$('bkt').textContent={list:'List',favorites:'Favorites'}[from]||'Map';
   if(park)return;
-  document.body.classList.toggle('list',from==='list');camps.shut();camps.show();
+  document.body.classList.toggle('list',from!=='campgrounds');document.body.classList.toggle('favs',from==='favorites');camps.shut();if(from!==was)$('side').scrollTop=0;camps.show();
 }
 $('mon').addEventListener('change',e=>{chosen=e.target.value==='all'?'all':+e.target.value;render()});
 $('prev').onclick=()=>{chosen--;render()};$('nxt').onclick=()=>{chosen++;render()};
